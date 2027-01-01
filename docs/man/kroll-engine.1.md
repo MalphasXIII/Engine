@@ -76,7 +76,7 @@ Pour savoir s'il est prêt (`ok`), en adaptant le port à la configuration :
 (Invoke-RestMethod http://127.0.0.1:8080/health).status
 ```
 
-Une erreur veut dire que le moteur est arrêté ou encore en chargement.
+`loading` ou une erreur veut dire que le moteur charge encore ou qu'il est arrêté.
 
 Pour décharger, Ctrl+C dans la fenêtre du serveur est l'arrêt propre. La commande suivante arrête aussitôt tous les serveurs ouverts, quel que soit leur moteur, et coupe une réponse en cours :
 

@@ -64,7 +64,7 @@ $unload.Save()
 - **Load** starts the server in a minimized window. Closing that window stops the engine. A second server will not start with the same configuration. NemoChonk takes about 40 seconds to be ready on the test machine.
 - **Unload** immediately stops every running `kroll-engine.exe` and frees the memory. **An answer being written is cut off.** For a clean stop, press Ctrl+C in the server window.
 
-`(Invoke-RestMethod http://127.0.0.1:8080/health).status` returns `ok` when the engine is ready; an error means it is stopped or still loading.
+`(Invoke-RestMethod http://127.0.0.1:8080/health).status` returns `ok` when the engine is ready; `loading` or an error means it is still loading or stopped.
 
 These shortcuts were tried on a copy of the program without a model, not yet with the real NemoChonk.
 

@@ -101,7 +101,7 @@ $unload.Save()
 - **Charger** démarre le serveur dans une fenêtre réduite. La fermer arrête le moteur. Un deuxième serveur ne démarre pas avec la même configuration. NemoChonk met environ 40 secondes à répondre sur la machine d'essai.
 - **Décharger** arrête tout de suite chaque `kroll-engine.exe` ouvert et libère la mémoire. **Une réponse en cours est coupée.** Pour un arrêt propre, faire Ctrl+C dans la fenêtre du serveur.
 
-Pour savoir si le moteur est prêt, cette commande répond `ok` ; une erreur veut dire qu'il est arrêté ou en chargement :
+Pour savoir si le moteur est prêt, cette commande répond `ok` ; `loading` ou une erreur veut dire qu'il charge encore ou qu'il est arrêté :
 
 ```powershell
 (Invoke-RestMethod http://127.0.0.1:8080/health).status
