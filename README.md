@@ -75,6 +75,40 @@ Dans `dist\config\engine.json`, indiquer le brouillon (`draft`) et, pour NemoCho
 
 Le serveur accepte le format OpenAI sur `http://127.0.0.1:8080/v1/chat/completions`. Avec NemoChonk, il accepte aussi les appels d'outils. Voir [kroll-http(7)](docs/man/kroll-http.7.md).
 
+## Charger et décharger le moteur
+
+Le modèle occupe la mémoire tant que `kroll-engine.exe serve` tourne. Ces lignes, lancées depuis le dossier du dépôt, créent deux icônes sur le Bureau, sans autre programme :
+
+```powershell
+$exe = (Resolve-Path .\dist\kroll-engine.exe).Path
+$shell = New-Object -ComObject WScript.Shell
+$desktop = [Environment]::GetFolderPath('Desktop')
+
+$load = $shell.CreateShortcut("$desktop\Charger Kroll Engine.lnk")
+$load.TargetPath = "$env:SystemRoot\System32\conhost.exe"
+$load.Arguments = "`"$exe`" serve"
+$load.WorkingDirectory = Split-Path $exe
+$load.WindowStyle = 7
+$load.Save()
+
+$unload = $shell.CreateShortcut("$desktop\Décharger Kroll Engine.lnk")
+$unload.TargetPath = "$env:SystemRoot\System32\taskkill.exe"
+$unload.Arguments = '/F /IM kroll-engine.exe'
+$unload.WindowStyle = 7
+$unload.Save()
+```
+
+- **Charger** démarre le serveur dans une fenêtre réduite. La fermer arrête le moteur. Un deuxième serveur ne démarre pas avec la même configuration. NemoChonk met environ 40 secondes à répondre sur la machine d'essai.
+- **Décharger** arrête tout de suite chaque `kroll-engine.exe` ouvert et libère la mémoire. **Une réponse en cours est coupée.** Pour un arrêt propre, faire Ctrl+C dans la fenêtre du serveur.
+
+Pour savoir si le moteur est prêt, cette commande répond `ok` ; une erreur veut dire qu'il est arrêté ou en chargement :
+
+```powershell
+(Invoke-RestMethod http://127.0.0.1:8080/health).status
+```
+
+Ces deux raccourcis ont été essayés sur une copie du programme sans modèle, pas encore avec le vrai NemoChonk.
+
 ## Ce qui est vérifié, et ce qui ne l'est pas
 
 - Le moteur NemoChonk et le serveur ont servi de vraies conversations. La version en service précède d'un commit celle publiée ici ; l'ajout est un réglage de mesure, éteint par défaut.

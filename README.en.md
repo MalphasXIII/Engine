@@ -38,6 +38,36 @@ $env:VULKAN_SDK = "C:\VulkanSDK\1.4.370.0"
 
 Before launching, set `draft` and `"default_mode": "exact"` in `dist\config\engine.json`; see [engine.json(5)](docs/man/engine.json.5.md). The server speaks the OpenAI chat format on `http://127.0.0.1:8080`.
 
+## Load and unload the engine
+
+The model stays in memory while `kroll-engine.exe serve` runs. Run these lines from the repository folder to create two Desktop icons, with no extra program:
+
+```powershell
+$exe = (Resolve-Path .\dist\kroll-engine.exe).Path
+$shell = New-Object -ComObject WScript.Shell
+$desktop = [Environment]::GetFolderPath('Desktop')
+
+$load = $shell.CreateShortcut("$desktop\Load Kroll Engine.lnk")
+$load.TargetPath = "$env:SystemRoot\System32\conhost.exe"
+$load.Arguments = "`"$exe`" serve"
+$load.WorkingDirectory = Split-Path $exe
+$load.WindowStyle = 7
+$load.Save()
+
+$unload = $shell.CreateShortcut("$desktop\Unload Kroll Engine.lnk")
+$unload.TargetPath = "$env:SystemRoot\System32\taskkill.exe"
+$unload.Arguments = '/F /IM kroll-engine.exe'
+$unload.WindowStyle = 7
+$unload.Save()
+```
+
+- **Load** starts the server in a minimized window. Closing that window stops the engine. A second server will not start with the same configuration. NemoChonk takes about 40 seconds to be ready on the test machine.
+- **Unload** immediately stops every running `kroll-engine.exe` and frees the memory. **An answer being written is cut off.** For a clean stop, press Ctrl+C in the server window.
+
+`(Invoke-RestMethod http://127.0.0.1:8080/health).status` returns `ok` when the engine is ready; an error means it is stopped or still loading.
+
+These shortcuts were tried on a copy of the program without a model, not yet with the real NemoChonk.
+
 ## Status
 
 This repository joins four working copies. **The whole has not been rebuilt in this layout yet.** The choice between two engines in one application was tested with a fake engine only.

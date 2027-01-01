@@ -60,6 +60,32 @@ Une seule instance peut utiliser un fichier de configuration donné. Une seule r
 `NEMO_BY_8`, `NEMO_CARRIERS`, `NEMO_COPY`, `NEMO_BOTH`, `NEMO_DRAFT_EXACT`, `ROWS`
 : Essais du moteur NemoChonk. Ne pas définir en usage normal.
 
+## Charger et décharger
+
+Le modèle reste en mémoire tant que `serve` tourne. Pour le charger dans une fenêtre réduite, depuis le dossier du programme :
+
+```
+Start-Process conhost.exe -ArgumentList "`"$PWD\kroll-engine.exe`" serve" -WindowStyle Minimized
+```
+
+Fermer cette fenêtre arrête le moteur. Si un serveur utilise déjà la même configuration, le nouveau s'arrête avec le code 2.
+
+Pour savoir s'il est prêt (`ok`), en adaptant le port à la configuration :
+
+```
+(Invoke-RestMethod http://127.0.0.1:8080/health).status
+```
+
+Une erreur veut dire que le moteur est arrêté ou encore en chargement.
+
+Pour décharger, Ctrl+C dans la fenêtre du serveur est l'arrêt propre. La commande suivante arrête aussitôt tous les serveurs ouverts, quel que soit leur moteur, et coupe une réponse en cours :
+
+```
+taskkill /F /IM kroll-engine.exe
+```
+
+Le README donne de quoi créer deux icônes sur le Bureau pour ces actions.
+
 ## Code de sortie
 
 `0`
