@@ -50,6 +50,16 @@ pub const THOUGHT: &str = "Réflexion";
 pub const CODE: &str = "code";
 pub const NOT_READY: &str = "Le modèle n'est pas encore prêt";
 
+pub const LOAD_NAMED: &str = "Charger";
+pub const UNLOAD: &str = "Décharger";
+pub const UNLOADING: &str = "Déchargement…";
+pub const UNLOADED: &str = "Moteur déchargé";
+pub const UNLOAD_CONFIRM: &str = "Le moteur travaille, peut-être pour Hermes. Le décharger coupera la réponse.";
+pub const UNLOAD_ANYWAY: &str = "Décharger quand même";
+pub const KEEP_LOADED: &str = "Annuler";
+pub const STARTING: &str = "Démarrage du moteur…";
+pub const START_FAILED: &str = "Le moteur n'a pas démarré. Le détail est dans %LOCALAPPDATA%\\KrollEngine\\serveur.log.";
+pub const STOP_FAILED: &str = "Le moteur n'a pas pu être déchargé";
 pub const OFFLINE: &str = "Moteur non joignable";
 pub const LOADING: &str = "Chargement du modèle";
 pub const READY: &str = "Prêt";

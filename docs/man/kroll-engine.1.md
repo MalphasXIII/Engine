@@ -62,29 +62,15 @@ Une seule instance peut utiliser un fichier de configuration donné. Une seule r
 
 ## Charger et décharger
 
-Le modèle reste en mémoire tant que `serve` tourne. Pour le charger dans une fenêtre réduite, depuis le dossier du programme :
+Le modèle reste en mémoire tant que `serve` tourne. La fenêtre a des boutons « Charger » et « Décharger » : voir `eng-ui`(1). Les mêmes actions existent en commande : voir `kroll-launch`(1).
 
-```
-Start-Process conhost.exe -ArgumentList "`"$PWD\kroll-engine.exe`" serve" -WindowStyle Minimized
-```
-
-Fermer cette fenêtre arrête le moteur. Si un serveur utilise déjà la même configuration, le nouveau s'arrête avec le code 2.
-
-Pour savoir s'il est prêt (`ok`), en adaptant le port à la configuration :
+Pour savoir si le serveur est prêt (`ok`), en adaptant le port à la configuration :
 
 ```
 (Invoke-RestMethod http://127.0.0.1:8080/health).status
 ```
 
 `loading` ou une erreur veut dire que le moteur charge encore ou qu'il est arrêté.
-
-Pour décharger, Ctrl+C dans la fenêtre du serveur est l'arrêt propre. La commande suivante arrête aussitôt tous les serveurs ouverts, quel que soit leur moteur, et coupe une réponse en cours :
-
-```
-taskkill /F /IM kroll-engine.exe
-```
-
-Le README donne de quoi créer deux icônes sur le Bureau pour ces actions.
 
 ## Code de sortie
 

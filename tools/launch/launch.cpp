@@ -2,11 +2,16 @@
 // when the interface closes, others may use it. Otherwise starts one without a console, and stops it
 // when the interface closes. The job object also stops it if this program is killed.
 // Usage: kroll-launch.exe <name> <server command line, or - to never start one> <interface command line>
+//        kroll-launch.exe charger [muet]     loads the engine: starts the server named in moteur.txt, which stays
+//        kroll-launch.exe decharger [muet]   unloads it: stops that server, which gives back its memory
+// moteur.txt, beside this program, holds the command line of the server. With "muet" nothing is shown
+// and nothing is asked; the exit code says it all: 0 done, 1 failed, 2 wrong usage.
 #include <winsock2.h>
 #include <windows.h>
 #include <iphlpapi.h>
 #include <shellapi.h>
 #include <tlhelp32.h>
+#include <winhttp.h>
 
 #include <algorithm>
 #include <string>
@@ -108,11 +113,144 @@ static bool show_open(const std::wstring& command) {
     return false;
 }
 
+// First word of a command line: the path of the program.
+static std::wstring path_of(const std::wstring& command) {
+    int count = 0;
+    wchar_t** words = CommandLineToArgvW(command.c_str(), &count);
+    const std::wstring path = words && count ? words[0] : L"";
+    LocalFree(words);
+    return path;
+}
+
+// Those of these processes that run exactly this file: another engine can have the same name.
+static std::vector<DWORD> of_file(const std::vector<DWORD>& processes, const std::wstring& path) {
+    std::vector<DWORD> same;
+    for (const DWORD id : processes) {
+        const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+        wchar_t image[1024];
+        DWORD size = 1024;
+        if (process && QueryFullProcessImageNameW(process, 0, image, &size) && !_wcsicmp(image, path.c_str())) same.push_back(id);
+        if (process) CloseHandle(process);
+    }
+    return same;
+}
+
+static int say(bool silent, int code, const wchar_t* text) {
+    if (!silent) MessageBoxW(nullptr, text, L"Kroll Engine", MB_SETFOREGROUND | (code ? MB_ICONERROR : MB_ICONINFORMATION));
+    return code;
+}
+
+// Command line of the server, first line of moteur.txt beside this program; empty if there is none.
+static std::wstring server_line() {
+    wchar_t self[1024];
+    const DWORD n = GetModuleFileNameW(nullptr, self, 1024);
+    if (!n || n >= 1024) return {};
+    std::wstring file = self;
+    file = file.substr(0, file.find_last_of(L"\\/") + 1) + L"moteur.txt";
+    const HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return {};
+    char bytes[4096];
+    DWORD size = 0;
+    const BOOL ok = ReadFile(h, bytes, sizeof bytes, &size, nullptr);
+    CloseHandle(h);
+    if (!ok || !size) return {};
+    std::string text(bytes, size);
+    if (text.starts_with("\xef\xbb\xbf")) text.erase(0, 3);
+    text = text.substr(0, text.find_first_of("\r\n"));
+    std::wstring line(text.size() + 1, L'\0');
+    line.resize(static_cast<size_t>(MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), line.data(), static_cast<int>(line.size()))));
+    return line;
+}
+
+// True if the server says that it is at rest. An answer that does not come counts as busy.
+static bool at_rest(unsigned short port) {
+    std::string body;
+    const HINTERNET session = WinHttpOpen(L"kroll-launch", WINHTTP_ACCESS_TYPE_NO_PROXY, nullptr, nullptr, 0);
+    const HINTERNET host = session ? WinHttpConnect(session, L"127.0.0.1", port, 0) : nullptr;
+    const HINTERNET ask = host ? WinHttpOpenRequest(host, L"GET", L"/metrics", nullptr, nullptr, nullptr, 0) : nullptr;
+    if (ask) {
+        WinHttpSetTimeouts(ask, 2000, 2000, 3000, 3000);
+        if (WinHttpSendRequest(ask, nullptr, 0, nullptr, 0, 0, 0) && WinHttpReceiveResponse(ask, nullptr)) {
+            char part[4096];
+            DWORD n = 0;
+            while (body.size() < (1u << 20) && WinHttpReadData(ask, part, sizeof part, &n) && n) body.append(part, n);
+        }
+    }
+    for (const HINTERNET h : {ask, host, session})
+        if (h) WinHttpCloseHandle(h);
+    return body.find("\"state\":\"idle\"") != std::string::npos || body.find("\"state\":\"error\"") != std::string::npos;
+}
+
+static int load(bool silent) {
+    const std::wstring line = server_line();
+    if (line.empty()) return say(silent, 1, L"Le fichier moteur.txt manque : je ne sais pas quel moteur charger.");
+    // Two clicks in a row must not start two servers.
+    const HANDLE once = CreateMutexW(nullptr, FALSE, L"Local\\KrollLaunch.charger");
+    if (once) WaitForSingleObject(once, 10000);
+    const auto others = running(program_of(line));
+    if (!of_file(others, path_of(line)).empty()) return say(silent, 0, L"Le moteur est déjà chargé, ou en cours de chargement.");
+    if (!others.empty()) return say(silent, 1, L"Un autre moteur Kroll Engine tourne déjà. Ferme-le d'abord : deux modèles ne tiennent pas en mémoire.");
+    // A program that ignores Ctrl+C would pass that on to the server.
+    SetConsoleCtrlHandler(nullptr, FALSE);
+    PROCESS_INFORMATION server{};
+    const HANDLE log = open_log(L"serveur");
+    // Out of the job of whoever asked, if there is one, so that the server outlives it.
+    if (!start(line.c_str(), CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB, server, log) && !start(line.c_str(), CREATE_NO_WINDOW, server, log))
+        return silent ? 1 : fail(L"Le moteur ne démarre pas.");
+    if (WaitForSingleObject(server.hProcess, 1500) == WAIT_OBJECT_0)
+        return say(silent, 1, L"Le moteur s'est arrêté tout de suite. Le détail est dans %LOCALAPPDATA%\\KrollEngine\\serveur.log.");
+    return say(silent, 0, L"Le moteur se charge. Il répondra dans une minute environ.");
+}
+
+static int unload(bool silent) {
+    const std::wstring line = server_line();
+    if (line.empty()) return say(silent, 1, L"Le fichier moteur.txt manque : je ne sais pas quel moteur décharger.");
+    const auto named = running(program_of(line));
+    const auto servers = of_file(named, path_of(line));
+    if (servers.empty() && !named.empty()) return say(silent, 1, L"C'est un autre moteur Kroll Engine qui tourne. Ferme-le avec sa propre fenêtre.");
+    if (servers.empty()) return say(silent, 0, L"Le moteur n'est pas chargé.");
+    if (!silent) {
+        const unsigned short port = listening(servers, 0);
+        if ((!port || !at_rest(port)) &&
+            MessageBoxW(nullptr, L"Le moteur est en train de travailler, peut-être pour Hermes.\n\nLe décharger coupera cette réponse. Continuer ?", L"Kroll Engine", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND) != IDYES)
+            return 0;
+    }
+    bool all = true;
+    for (const DWORD id : servers) {
+        const HANDLE process = OpenProcess(SYNCHRONIZE | PROCESS_TERMINATE, FALSE, id);
+        if (!process) {
+            all = false;
+            continue;
+        }
+        // Ctrl+C lets the server close its answers and save what it learned. The last
+        // resort, after twenty seconds, frees the memory all the same.
+        bool gone = false;
+        if (FreeConsole(), AttachConsole(id)) {
+            SetConsoleCtrlHandler(nullptr, TRUE);
+            // Only on a console of its own: Ctrl+C reaches every program of a console.
+            DWORD sharing[3];
+            gone = GetConsoleProcessList(sharing, 3) == 2 && GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0) && WaitForSingleObject(process, 20000) == WAIT_OBJECT_0;
+            FreeConsole();
+        }
+        if (!gone && TerminateProcess(process, 1)) gone = WaitForSingleObject(process, 10000) == WAIT_OBJECT_0;
+        all = all && gone;
+        CloseHandle(process);
+    }
+    return all ? say(silent, 0, L"Le moteur est déchargé. La RAM et la mémoire de la carte sont libres.") : say(silent, 1, L"Le moteur n'a pas pu être arrêté.");
+}
+
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     int count = 0;
     wchar_t** args = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (args && (count == 2 || count == 3)) {
+        const bool silent = count == 3 && !wcscmp(args[2], L"muet");
+        if (count == 2 || silent) {
+            if (!wcscmp(args[1], L"charger")) return load(silent);
+            if (!wcscmp(args[1], L"decharger")) return unload(silent);
+        }
+    }
     if (!args || count != 4) {
-        MessageBoxW(nullptr, L"Utilisation : kroll-launch.exe nom serveur interface", L"Kroll Engine", MB_ICONERROR);
+        MessageBoxW(nullptr, L"Utilisation : kroll-launch.exe charger, decharger, ou nom serveur interface", L"Kroll Engine", MB_ICONERROR);
         return 2;
     }
     CreateMutexW(nullptr, FALSE, (std::wstring(L"Local\\KrollLaunch.") + args[1]).c_str());

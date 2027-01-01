@@ -40,33 +40,21 @@ Before launching, set `draft` and `"default_mode": "exact"` in `dist\config\engi
 
 ## Load and unload the engine
 
-The model stays in memory while `kroll-engine.exe serve` runs. Run these lines from the repository folder to create two Desktop icons, with no extra program:
+The model stays in memory while the server runs. The window has two buttons for this (its text is in French):
+
+- **Charger** (load): on the chat page while the engine is off, and on the Modèles page. An animation follows the loading, layer by layer.
+- **Décharger** (unload): next to the loaded model, bottom left, and on the Modèles page. It frees the RAM and the card memory. If the engine is answering, the window asks first, because **the answer will be cut off**.
+
+Closing the window does not unload an engine loaded with this button.
+
+The buttons only appear if `kroll-launch.exe` and `moteur.txt` are **next to `eng-ui.exe`**. The first line of `moteur.txt` is the command line of the server. The installer does not create them yet. After installing, from the repository folder, in "Developer PowerShell for VS 2022":
 
 ```powershell
-$exe = (Resolve-Path .\dist\kroll-engine.exe).Path
-$shell = New-Object -ComObject WScript.Shell
-$desktop = [Environment]::GetFolderPath('Desktop')
-
-$load = $shell.CreateShortcut("$desktop\Load Kroll Engine.lnk")
-$load.TargetPath = "$env:SystemRoot\System32\conhost.exe"
-$load.Arguments = "`"$exe`" serve"
-$load.WorkingDirectory = Split-Path $exe
-$load.WindowStyle = 7
-$load.Save()
-
-$unload = $shell.CreateShortcut("$desktop\Unload Kroll Engine.lnk")
-$unload.TargetPath = "$env:SystemRoot\System32\taskkill.exe"
-$unload.Arguments = '/F /IM kroll-engine.exe'
-$unload.WindowStyle = 7
-$unload.Save()
+cl /utf-8 /std:c++20 /O2 /MT /W4 /EHsc /DUNICODE /D_UNICODE tools\launch\launch.cpp /Fo:build\ /Fe:dist\kroll-launch.exe user32.lib shell32.lib iphlpapi.lib winhttp.lib
+"`"$((Resolve-Path .\dist\kroll-engine.exe).Path)`" serve" | Set-Content .\dist\moteur.txt -Encoding utf8
 ```
 
-- **Load** starts the server in a minimized window. Closing that window stops the engine. A second server will not start with the same configuration. NemoChonk takes about 40 seconds to be ready on the test machine.
-- **Unload** immediately stops every running `kroll-engine.exe` and frees the memory. **An answer being written is cut off.** For a clean stop, press Ctrl+C in the server window.
-
-`(Invoke-RestMethod http://127.0.0.1:8080/health).status` returns `ok` when the engine is ready; `loading` or an error means it is still loading or stopped.
-
-These shortcuts were tried on a copy of the program without a model, not yet with the real NemoChonk.
+Then open `dist\eng-ui.exe`. Tried with the real NemoChonk on the test machine: unloaded in 7 s, loaded again in 58 s.
 
 ## Status
 

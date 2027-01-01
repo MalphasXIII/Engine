@@ -17,6 +17,30 @@ Interface Windows native, noir et or ou claire. Elle parle au serveur en HTTP et
 
 Échap arrête la réponse en cours. La page Live fait mesurer les cycles par le moteur, ce qui ralentit l'écriture pendant qu'elle est ouverte.
 
+## Charger et décharger
+
+« Charger » apparaît sur la page Discussion quand le moteur est éteint, et dans Modèles. « Décharger » est à côté du modèle chargé, en bas à gauche, et dans Modèles. Décharger libère la RAM et la mémoire de la carte ; si le moteur travaille, la fenêtre demande confirmation, car la réponse en cours sera coupée.
+
+Un moteur chargé par ce bouton reste chargé quand la fenêtre se ferme.
+
+Ces boutons demandent deux fichiers à côté de `eng-ui.exe`. Sans eux, ils n'apparaissent pas.
+
+## Fichiers
+
+`kroll-launch.exe`
+: Programme qui démarre et arrête le serveur. Voir `kroll-launch`(1).
+
+`moteur.txt`
+: Commande du serveur, sur la première ligne, en UTF-8. Mettre le chemin complet du programme, entre guillemets s'il contient des espaces.
+
+Exemple de `moteur.txt` :
+
+```
+"C:\Kroll Engine\kroll-engine.exe" serve
+```
+
+`config\engine.json`, à côté du programme nommé dans `moteur.txt`, donne le nom du modèle affiché quand le moteur est éteint.
+
 ## Options
 
 `--url` *ADRESSE*

@@ -4,7 +4,7 @@
 |---|---|
 | [kroll-engine(1)](kroll-engine.1.md) | Serveur et réponses en console |
 | [eng-ui(1)](eng-ui.1.md) | Fenêtre |
-| [kroll-launch(1)](kroll-launch.1.md) | Lanceur pour un raccourci |
+| [kroll-launch(1)](kroll-launch.1.md) | Ouvre la fenêtre, charge et décharge le moteur |
 | [eng-bench(1)](eng-bench.1.md) | Mesure de vitesse et de qualité |
 | [eng-fetch(1)](eng-fetch.1.md) | Téléchargement vérifié |
 | [kroll-ps1(1)](kroll-ps1.1.md) | Compilation et installation |

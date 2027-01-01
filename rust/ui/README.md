@@ -40,8 +40,10 @@ La fenêtre ne suppose rien du modèle : noms, modes, nombre de couches et mesur
 `tools/launch/launch.cpp` ouvre la fenêtre. S’il trouve un serveur du même programme déjà lancé, il s’y rattache, quel que soit son port local, et ne l’arrête pas en fermant : Hermes peut s’en servir. Sinon il lance le sien et l’arrête avec la fenêtre. Avec `-` à la place du serveur, il n’en lance jamais. Si la fenêtre est déjà ouverte, il la ramène devant.
 
 ```
-cl /utf-8 /std:c++20 /O2 /MT /W4 /EHsc /DUNICODE /D_UNICODE launch.cpp /Fe:kroll-launch.exe user32.lib shell32.lib iphlpapi.lib
+cl /utf-8 /std:c++20 /O2 /MT /W4 /EHsc /DUNICODE /D_UNICODE launch.cpp /Fe:kroll-launch.exe user32.lib shell32.lib iphlpapi.lib winhttp.lib
 ```
+
+`kroll-launch.exe charger` et `kroll-launch.exe decharger` chargent et déchargent le moteur. La commande du serveur est la première ligne de `moteur.txt`, à côté du programme. Le serveur ainsi lancé survit à la fenêtre. Avec ces deux fichiers à côté de `eng-ui.exe`, la fenêtre montre les boutons « Charger » et « Décharger » ; décharger demande confirmation si le moteur travaille. Seul le programme nommé dans `moteur.txt` est arrêté, jamais un autre moteur du même nom.
 
 ## Essais manuels
 

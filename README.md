@@ -77,37 +77,21 @@ Le serveur accepte le format OpenAI sur `http://127.0.0.1:8080/v1/chat/completio
 
 ## Charger et décharger le moteur
 
-Le modèle occupe la mémoire tant que `kroll-engine.exe serve` tourne. Ces lignes, lancées depuis le dossier du dépôt, créent deux icônes sur le Bureau, sans autre programme :
+Le modèle occupe la mémoire tant que le serveur tourne. La fenêtre a deux boutons pour cela :
+
+- **Charger** : sur la page Discussion quand le moteur est éteint, et dans Modèles. Une animation suit le chargement, couche par couche.
+- **Décharger** : à côté du modèle chargé, en bas à gauche, et dans Modèles. Il libère la RAM et la mémoire de la carte. Si le moteur est en train de répondre, la fenêtre demande confirmation, car **la réponse sera coupée**.
+
+Fermer la fenêtre ne décharge pas un moteur chargé par ce bouton.
+
+Les boutons n'apparaissent que si `kroll-launch.exe` et `moteur.txt` sont **à côté de `eng-ui.exe`**. La première ligne de `moteur.txt` est la commande du serveur. L'installateur ne les crée pas encore. Après l'installation, depuis le dossier du dépôt, dans « Developer PowerShell for VS 2022 » :
 
 ```powershell
-$exe = (Resolve-Path .\dist\kroll-engine.exe).Path
-$shell = New-Object -ComObject WScript.Shell
-$desktop = [Environment]::GetFolderPath('Desktop')
-
-$load = $shell.CreateShortcut("$desktop\Charger Kroll Engine.lnk")
-$load.TargetPath = "$env:SystemRoot\System32\conhost.exe"
-$load.Arguments = "`"$exe`" serve"
-$load.WorkingDirectory = Split-Path $exe
-$load.WindowStyle = 7
-$load.Save()
-
-$unload = $shell.CreateShortcut("$desktop\Décharger Kroll Engine.lnk")
-$unload.TargetPath = "$env:SystemRoot\System32\taskkill.exe"
-$unload.Arguments = '/F /IM kroll-engine.exe'
-$unload.WindowStyle = 7
-$unload.Save()
+cl /utf-8 /std:c++20 /O2 /MT /W4 /EHsc /DUNICODE /D_UNICODE tools\launch\launch.cpp /Fo:build\ /Fe:dist\kroll-launch.exe user32.lib shell32.lib iphlpapi.lib winhttp.lib
+"`"$((Resolve-Path .\dist\kroll-engine.exe).Path)`" serve" | Set-Content .\dist\moteur.txt -Encoding utf8
 ```
 
-- **Charger** démarre le serveur dans une fenêtre réduite. La fermer arrête le moteur. Un deuxième serveur ne démarre pas avec la même configuration. NemoChonk met environ 40 secondes à répondre sur la machine d'essai.
-- **Décharger** arrête tout de suite chaque `kroll-engine.exe` ouvert et libère la mémoire. **Une réponse en cours est coupée.** Pour un arrêt propre, faire Ctrl+C dans la fenêtre du serveur.
-
-Pour savoir si le moteur est prêt, cette commande répond `ok` ; `loading` ou une erreur veut dire qu'il charge encore ou qu'il est arrêté :
-
-```powershell
-(Invoke-RestMethod http://127.0.0.1:8080/health).status
-```
-
-Ces deux raccourcis ont été essayés sur une copie du programme sans modèle, pas encore avec le vrai NemoChonk.
+Ouvrir ensuite `dist\eng-ui.exe`. Essai avec le vrai NemoChonk sur la machine de mesure : déchargé en 7 s, rechargé en 58 s. Détails : [eng-ui(1)](docs/man/eng-ui.1.md) et [kroll-launch(1)](docs/man/kroll-launch.1.md).
 
 ## Ce qui est vérifié, et ce qui ne l'est pas
 

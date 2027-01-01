@@ -2,17 +2,19 @@
 .\" Generated from docs/man/kroll-launch.1.md by tools/man/md2man.py. Do not edit.
 .TH "KROLL-LAUNCH" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
 .SH NOM
-kroll\-launch \- ouvre la fenêtre, et le serveur s'il ne tourne pas
+kroll\-launch \- ouvre la fenêtre, charge et décharge le moteur
 .SH "SYNOPSIS"
 .PP
 .RS 4
 .EX
 kroll\-launch NOM SERVEUR INTERFACE
+kroll\-launch charger [muet]
+kroll\-launch decharger [muet]
 .EE
 .RE
 .SH "DESCRIPTION"
 .PP
-Destiné à un raccourci Windows. Les trois arguments sont obligatoires.
+La première forme ouvre la fenêtre. Ses trois arguments sont obligatoires. Les deux autres sont les commandes des boutons de la fenêtre.
 .PP
 Si un serveur du même programme tourne déjà, la fenêtre s'y rattache, quel que soit son port local. Ce serveur n'est pas arrêté à la fermeture. Sinon, le serveur est démarré sans console, puis arrêté avec la fenêtre. Si la fenêtre est déjà ouverte, elle revient au premier plan.
 .SH "ARGUMENTS"
@@ -25,13 +27,27 @@ Ligne de commande du serveur, entre guillemets. \fB\-\fR : ne jamais démarrer d
 .TP
 \fIINTERFACE\fR
 Ligne de commande de la fenêtre, entre guillemets. Le port de \fBhttp://127.0.0.1:PORT\fR est remplacé par celui du serveur trouvé.
+.SH "COMMANDES"
+.TP
+\fBcharger\fR
+Démarre le serveur nommé dans \fBmoteur.txt\fR. Il survit à la fenêtre. Ne fait rien s'il tourne déjà, et refuse si un autre serveur du même nom tourne. Journal : \fB%LOCALAPPDATA%\eKrollEngine\eserveur.log\fR.
+.TP
+\fBdecharger\fR
+Arrête ce serveur et libère sa mémoire : Ctrl+C d'abord, puis arrêt forcé après 20 secondes. Demande confirmation si le moteur travaille. Seul le programme nommé dans \fBmoteur.txt\fR est arrêté, jamais un autre moteur du même nom.
+.TP
+\fBmuet\fR
+N'affiche rien et ne demande rien. Une réponse en cours est alors coupée sans avertissement.
+.SH "FICHIERS"
+.TP
+\fBmoteur.txt\fR
+À côté de \fBkroll\-launch.exe\fR. Commande du serveur, sur la première ligne. Voir \fBeng\-ui\fR(1).
 .SH "CODE DE SORTIE"
 .TP
 \fB0\fR
-Fenêtre fermée, ou déjà ouverte.
+Fenêtre fermée ou déjà ouverte ; commande faite, inutile ou annulée.
 .TP
 \fB1\fR
-Le serveur ou la fenêtre n'a pas démarré.
+Le serveur ou la fenêtre n'a pas démarré, ou le moteur n'a pas pu être arrêté.
 .TP
 \fB2\fR
 Arguments incorrects.
@@ -40,6 +56,8 @@ Arguments incorrects.
 .RS 4
 .EX
 kroll\-launch.exe kroll "kroll\-engine.exe serve" "eng\-ui.exe \-\-url http://127.0.0.1:8080"
+kroll\-launch.exe charger
+kroll\-launch.exe decharger muet
 .EE
 .RE
 .SH "VOIR AUSSI"

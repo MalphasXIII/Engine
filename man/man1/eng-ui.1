@@ -23,6 +23,30 @@ Interface Windows native, noir et or ou claire. Elle parle au serveur en HTTP et
 \fBRéglages\fR (Ctrl+4).
 .PP
 Échap arrête la réponse en cours. La page Live fait mesurer les cycles par le moteur, ce qui ralentit l'écriture pendant qu'elle est ouverte.
+.SH "CHARGER ET DÉCHARGER"
+.PP
+« Charger » apparaît sur la page Discussion quand le moteur est éteint, et dans Modèles. « Décharger » est à côté du modèle chargé, en bas à gauche, et dans Modèles. Décharger libère la RAM et la mémoire de la carte ; si le moteur travaille, la fenêtre demande confirmation, car la réponse en cours sera coupée.
+.PP
+Un moteur chargé par ce bouton reste chargé quand la fenêtre se ferme.
+.PP
+Ces boutons demandent deux fichiers à côté de \fBeng\-ui.exe\fR. Sans eux, ils n'apparaissent pas.
+.SH "FICHIERS"
+.TP
+\fBkroll\-launch.exe\fR
+Programme qui démarre et arrête le serveur. Voir \fBkroll\-launch\fR(1).
+.TP
+\fBmoteur.txt\fR
+Commande du serveur, sur la première ligne, en UTF-8. Mettre le chemin complet du programme, entre guillemets s'il contient des espaces.
+.PP
+Exemple de \fBmoteur.txt\fR :
+.PP
+.RS 4
+.EX
+"C:\eKroll Engine\ekroll\-engine.exe" serve
+.EE
+.RE
+.PP
+\fBconfig\eengine.json\fR, à côté du programme nommé dans \fBmoteur.txt\fR, donne le nom du modèle affiché quand le moteur est éteint.
 .SH "OPTIONS"
 .TP
 \fB\-\-url\fR \fIADRESSE\fR

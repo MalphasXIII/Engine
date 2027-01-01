@@ -12,7 +12,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, VecDeque};
 use std::error::Error;
 use std::net::{Shutdown, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
@@ -196,6 +196,8 @@ enum Update {
     ModelFailed(String),
     /// A folder chosen for a model, and the answer of the engine.
     Folder(Result<(), String>),
+    /// The server was started (true) or stopped (false), or why it was not.
+    Server(bool, Result<(), String>),
     Offline,
     Text(u64, String, bool),
     Finished(u64, Result<(), String>),
@@ -308,6 +310,10 @@ enum Act {
     CopyReport,
     /// Load this one of the models of the engine.
     Model(usize),
+    /// Take the model out of memory; asks first while the engine works.
+    Unload,
+    UnloadAnyway,
+    KeepLoaded,
     /// Leave the loading screen; the loading goes on.
     HideLoading,
     /// Choose the folder of this one.
@@ -444,6 +450,48 @@ impl Timeline {
     }
 }
 
+/// What starts and stops the server: `kroll-launch.exe` beside this program, with the command line of the
+/// server in `moteur.txt`. The server it starts outlives the window.
+struct Keeper {
+    launcher: PathBuf,
+    /// The model of that server, shown while it is not running.
+    model: Model,
+}
+impl Keeper {
+    fn find() -> Option<Self> {
+        let here = std::env::current_exe().ok()?;
+        let launcher = here.with_file_name("kroll-launch.exe");
+        let line = std::fs::read_to_string(here.with_file_name("moteur.txt")).ok()?;
+        let line = line.trim_start_matches('\u{feff}').lines().next()?.trim();
+        // The program is the first word, between quotes or not.
+        let program = match line.strip_prefix('"') {
+            Some(rest) => rest.split('"').next()?,
+            None => line.split(' ').next()?,
+        };
+        if program.is_empty() || !launcher.is_file() {
+            return None;
+        }
+        let config = Path::new(program).with_file_name("config").join("engine.json");
+        let config: Value = std::fs::read(config)
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default();
+        let file = config["model"].as_str().unwrap_or("");
+        Some(Self {
+            launcher,
+            model: Model {
+                id: String::new(),
+                name: if file.is_empty() { tr::MODEL.into() } else { known_name(file).into() },
+                modes: Vec::new(),
+                loaded: false,
+                folder: Path::new(file).parent().map(|p| p.display().to_string()).filter(|p| !p.is_empty()),
+                found: true,
+                bytes: None,
+            },
+        })
+    }
+}
+
 struct Ui {
     /// True while the picture of the cycle is on screen: the engine measures it only then.
     watching: Arc<AtomicBool>,
@@ -483,6 +531,12 @@ struct Ui {
     refused: Option<String>,
     /// The model that was asked for and is not loaded yet.
     awaited: Option<String>,
+    /// Starts and stops the server; none when this copy of the program does not manage one.
+    keeper: Option<Keeper>,
+    /// Being started (true) or stopped (false).
+    moving: Option<bool>,
+    /// The question asked before unloading an engine at work is on screen.
+    doubt: bool,
     /// Of the last answer, once it is finished.
     last_speed: Option<String>,
     raw: Value,
@@ -698,6 +752,9 @@ impl Ui {
             models: Vec::new(),
             refused: None,
             awaited: None,
+            keeper: Keeper::find(),
+            moving: None,
+            doubt: false,
             last_speed: None,
             raw: Value::Null,
             recent: VecDeque::new(),
@@ -1264,7 +1321,38 @@ impl Ui {
     fn model(&self, k: usize) -> Option<&Model> {
         self.models.get(k)
     }
+    /// Starts or stops the server. Returns at once; `Update::Server` brings the result.
+    fn move_server(&mut self, up: bool) {
+        self.doubt = false;
+        let Some(keeper) = self.keeper.as_ref().filter(|_| self.moving.is_none()) else {
+            return;
+        };
+        let launcher = keeper.launcher.clone();
+        if !up {
+            self.cancel();
+        }
+        self.moving = Some(up);
+        self.opened = Instant::now();
+        let (tx, handle) = (self.tx.clone(), self.hwnd.0 as isize);
+        thread::spawn(move || {
+            let order = if up { "charger" } else { "decharger" };
+            let result = match std::process::Command::new(launcher).args([order, "muet"]).status() {
+                Ok(status) if status.success() => Ok(()),
+                Ok(_) => Err(if up { tr::START_FAILED } else { tr::STOP_FAILED }.into()),
+                Err(error) => Err(error.to_string()),
+            };
+            let _ = notify(&tx, handle, Update::Server(up, result));
+        });
+    }
+    /// Whether the server can be stopped from here now.
+    fn can_unload(&self) -> bool {
+        self.online && self.keeper.is_some() && self.moving.is_none()
+    }
     fn load_model(&mut self, k: usize) {
+        if !self.online {
+            self.move_server(true);
+            return;
+        }
         let Some(Model { id, loaded, found, .. }) = self.model(k).cloned() else {
             self.toast = Some((tr::MODEL_ABSENT, Instant::now()));
             return;
@@ -1378,8 +1466,23 @@ impl Ui {
                     }
                     changed = true;
                 }
+                Update::Server(up, result) => {
+                    // Once started, the server has still to answer: `Metrics` ends the wait.
+                    if !up || self.online || result.is_err() {
+                        self.moving = None;
+                    }
+                    self.refused = result.err();
+                    if let Some(error) = self.refused.clone() {
+                        self.toast = Some((if up { tr::MODEL_FAILED } else { tr::STOP_FAILED }, Instant::now()));
+                        self.remember_error(error);
+                    }
+                    changed = true;
+                }
                 Update::Metrics(raw) => {
                     self.online = true;
+                    if self.moving == Some(true) {
+                        self.moving = None;
+                    }
                     let kept: serde_json::Map<_, _> = tr::FIELDS
                         .iter()
                         .filter_map(|key| {
@@ -1437,10 +1540,22 @@ impl Ui {
                     changed = true;
                 }
                 Update::Offline => {
-                    changed |= self.online;
+                    // A server that stops by itself while it starts must not be awaited for ever.
+                    if self.moving == Some(true) && self.opened.elapsed() > Duration::from_secs(60) {
+                        self.moving = None;
+                        self.refused = Some(tr::START_FAILED.into());
+                        changed = true;
+                    }
+                    changed |= self.online || self.moving.is_some();
                     self.online = false;
+                    self.doubt = false;
                     self.raw = Value::Null;
-                    self.models.clear();
+                    let before = self.models.len();
+                    self.models = self.keeper.iter().map(|k| k.model.clone()).collect();
+                    changed |= before != self.models.len();
+                    if before != self.models.len() {
+                        self.layout();
+                    }
                     self.timelines.clear();
                     if self.loading.take().is_some() {
                         self.layout();
@@ -1638,6 +1753,13 @@ impl Ui {
                 self.save_settings();
             }
             Act::Model(k) => self.load_model(k),
+            Act::Unload if matches!(self.state(), "idle" | "error") => self.move_server(false),
+            Act::Unload => {
+                self.go(Page::Models);
+                self.doubt = true;
+            }
+            Act::UnloadAnyway => self.move_server(false),
+            Act::KeepLoaded => self.doubt = false,
             Act::HideLoading => {
                 if let Some(l) = &mut self.loading {
                     l.hidden = true;
@@ -2044,8 +2166,15 @@ impl Ui {
         g.width(text, 13., Face::Normal) + if glyph.is_empty() { 24. } else { 42. }
     }
     fn status(&self) -> (String, u8) {
+        if self.moving == Some(false) {
+            return (tr::UNLOADING.into(), 1);
+        }
         if !self.online {
-            return (tr::OFFLINE.into(), 2);
+            return match (self.moving, &self.keeper) {
+                (Some(_), _) => (format!("{} ({} s)", tr::STARTING, self.opened.elapsed().as_secs()), 1),
+                (None, Some(_)) => (tr::UNLOADED.into(), 3),
+                (None, None) => (tr::OFFLINE.into(), 2),
+            };
         }
         match self.state() {
             "loading" => (format!("{} ({} s)", tr::LOADING, self.opened.elapsed().as_secs()), 1),
@@ -2169,7 +2298,7 @@ impl Ui {
         g.fill(bar, 0., t.back);
         g.line((0., bar.y + 0.5), (at.w, bar.y + 0.5), t.line, 1.);
         let (text, level) = self.status();
-        let ink = [t.fill, t.fill, t.danger][usize::from(level)];
+        let ink = [t.fill, t.fill, t.danger, t.muted][usize::from(level)];
         g.fill(rect(17., bar.y + 10.5, 8., 8.), 4., ink);
         let left = g.label(&text, rect(33., bar.y + 1., at.w * 0.5, FOOT), 12.5, Face::Normal, t.muted, Align::Left);
         let gib = |key: &str, what: &str| {
@@ -2278,14 +2407,24 @@ impl Ui {
                 g.frame(dot, 4., t.muted, 1.);
             }
             let (face, ink) = if loaded { (Face::Bold, t.text) } else { (Face::Normal, t.muted) };
-            g.label(&name, rect(r.x + 30., r.y, r.w - 100., r.h), 13.5, face, ink, Align::Left);
-            g.label(word, rect(r.x, r.y, r.w - 12., r.h), 12.5, Face::Normal, t.muted, Align::Right);
+            let power = loaded && self.can_unload();
+            let aside = if power { 34. } else { 12. };
+            g.label(&name, rect(r.x + 30., r.y, r.w - 88. - aside, r.h), 13.5, face, ink, Align::Left);
+            g.label(word, rect(r.x, r.y, r.w - aside, r.h), 12.5, Face::Normal, t.muted, Align::Right);
             self.zones.push((r, Act::Model(k)));
+            if power {
+                self.button(g, t, rect(r.x + r.w - 31., r.y + 3., 28., 28.), "\u{e7e8}", "", false, Act::Unload);
+            }
         }
     }
     /// What to say of a model, and whether it can be used now.
     fn model_word(&self, k: usize) -> (&'static str, bool) {
         let loading = self.state() == "loading";
+        match self.moving {
+            Some(true) => return (tr::LOADING_MODEL, false),
+            Some(false) => return (tr::UNLOADING, false),
+            None => {}
+        }
         match self.model(k) {
             Some(m) if self.awaited.as_deref() == Some(m.id.as_str()) => (tr::LOADING_MODEL, false),
             Some(m) if !m.found => (tr::ABSENT, false),
@@ -2330,6 +2469,12 @@ impl Ui {
             let (state, level) = self.status();
             let hint = if level == 0 { tr::WELCOME_HINT.into() } else { state };
             g.label(&hint, rect(c.x, y + 44., c.w, 24.), 14., Face::Normal, t.muted, Align::Center);
+            if let Some(keeper) = self.keeper.as_ref().filter(|_| !self.online && self.moving.is_none()) {
+                let text = format!("{} {}", tr::LOAD_NAMED, keeper.model.name);
+                let wide = Self::fit(g, "\u{e7e8}", &text);
+                let r = rect(c.x + (c.w - wide) / 2., y + 84., wide, 36.);
+                self.button(g, t, r, "\u{e7e8}", &text, true, Act::Model(0));
+            }
         }
         let area = rect(at.side, c.y, at.w - at.side - at.panel, c.h);
         g.clip(area, || self.draw_messages(g, t, at));
@@ -2544,13 +2689,32 @@ impl Ui {
             g.label(folder, rect(x + 86., y + 48., w - 102., 22.), 12.5, Face::Mono, t.text, Align::Left);
             let wide = Self::fit(g, "\u{e838}", tr::BROWSE);
             let b = rect(x + 16., y + 84., wide, 32.);
-            g.fill(b, 8., t.card);
-            let left = self.button(g, t, b, "\u{e838}", tr::BROWSE, false, Act::Browse(k)) + 10.;
+            // The folder is asked of the engine, which has to be there.
+            let left = if self.online {
+                g.fill(b, 8., t.card);
+                self.button(g, t, b, "\u{e838}", tr::BROWSE, false, Act::Browse(k)) + 10.
+            } else {
+                b.x
+            };
+            if loaded && self.can_unload() && !self.doubt {
+                let r = rect(left, b.y, Self::fit(g, "\u{e7e8}", tr::UNLOAD), 32.);
+                g.fill(r, 8., t.card);
+                self.button(g, t, r, "\u{e7e8}", tr::UNLOAD, false, Act::Unload);
+            }
             if word == tr::LOAD && self.awaited.is_none() && self.state() != "loading" {
                 let wide = Self::fit(g, "", tr::LOAD_THIS);
                 self.button(g, t, rect(left, b.y, wide, 32.), "", tr::LOAD_THIS, true, Act::Model(k));
             }
             y += r.h + 24.;
+        }
+        if self.doubt {
+            y += g.paragraph(tr::UNLOAD_CONFIRM, x, y, w, 14., Face::Normal, t.text) + 10.;
+            let yes = rect(x, y, Self::fit(g, "", tr::UNLOAD_ANYWAY), 32.);
+            let left = self.button(g, t, yes, "", tr::UNLOAD_ANYWAY, true, Act::UnloadAnyway) + 10.;
+            let no = rect(left, y, Self::fit(g, "", tr::KEEP_LOADED), 32.);
+            g.fill(no, 8., t.card);
+            self.button(g, t, no, "", tr::KEEP_LOADED, false, Act::KeepLoaded);
+            y += 50.;
         }
         if let Some(error) = &self.refused {
             y += g.paragraph(error, x, y, w, 13., Face::Normal, t.danger) + 12.;

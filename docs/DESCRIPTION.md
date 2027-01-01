@@ -570,6 +570,7 @@ Fenêtre Windows native en Rust, noir et or, avec quatre pages : Discussion, Liv
 - **Page Live** : activité du processeur, de la carte, des mémoires et de la liaison pendant un cycle, avec les étapes en dessous. Une mesure toutes les 0,5 s environ, lissée sur 2 s. Elle n'a lieu que si la page est ouverte, car elle ralentit l'écriture d'environ 10 % pendant la mesure.
 - **Écran de chargement** : une barre par couche, qui suit les octets réellement lus.
 - La fenêtre peut rejoindre un serveur déjà lancé, et ne l'arrête pas en fermant.
+- Deux boutons, « Charger » et « Décharger », mettent le modèle en mémoire ou libèrent la RAM et la carte.
 
 ---
 
