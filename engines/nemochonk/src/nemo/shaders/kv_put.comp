@@ -1,0 +1,9 @@
+#version 460
+// Rows of floats to half floats at positions first, first + 1, ... of a table. One vec4 per invocation.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t x, table; uint first, width, count; } pc;
+void main() {
+    const uint i = gl_GlobalInvocationID.x;
+    if (i < pc.count / 4) OutU2(pc.table).v[pc.first * (pc.width / 4) + i] = pack4(RefV4(pc.x).v[i]);
+}

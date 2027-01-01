@@ -1,0 +1,15 @@
+#version 460
+#include "topk.glsl"
+void main() {
+    const uint p = gl_WorkGroupID.x, n = (pc.n + CHUNK - 1) / CHUNK;
+    RwU32 o = RwU32(pc.chunks + p * (pc.stride / CHUNK + 1) * 8);
+    uvec2 sum = uvec2(0);
+    for (uint b = 0; b < n; b += 64) {
+        const uint i = b + gl_SubgroupInvocationID;
+        const uvec2 c = i < n ? uvec2(o.v[2 * i], o.v[2 * i + 1]) : uvec2(0);
+        const uvec2 e = sum + subgroupExclusiveAdd(c);
+        sum += subgroupAdd(c);
+        if (i < n) { o.v[2 * i] = e.x; o.v[2 * i + 1] = e.y; }
+    }
+    if (gl_SubgroupInvocationID == 0) RwU32(pc.counts).v[p] = sum.x + min(sum.y, RefU32(pc.state + p * STATE * 4).v[257]);
+}

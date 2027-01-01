@@ -1,0 +1,47 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/kroll-launch.1.md by tools/man/md2man.py. Do not edit.
+.TH "KROLL-LAUNCH" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+kroll\-launch \- ouvre la fenêtre, et le serveur s'il ne tourne pas
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.EX
+kroll\-launch NOM SERVEUR INTERFACE
+.EE
+.RE
+.SH "DESCRIPTION"
+.PP
+Destiné à un raccourci Windows. Les trois arguments sont obligatoires.
+.PP
+Si un serveur du même programme tourne déjà, la fenêtre s'y rattache, quel que soit son port local. Ce serveur n'est pas arrêté à la fermeture. Sinon, le serveur est démarré sans console, puis arrêté avec la fenêtre. Si la fenêtre est déjà ouverte, elle revient au premier plan.
+.SH "ARGUMENTS"
+.TP
+\fINOM\fR
+Nom de ce lancement. Le journal du serveur est \fB%LOCALAPPDATA%\eKrollEngine\eNOM.log\fR.
+.TP
+\fISERVEUR\fR
+Ligne de commande du serveur, entre guillemets. \fB\-\fR : ne jamais démarrer de serveur.
+.TP
+\fIINTERFACE\fR
+Ligne de commande de la fenêtre, entre guillemets. Le port de \fBhttp://127.0.0.1:PORT\fR est remplacé par celui du serveur trouvé.
+.SH "CODE DE SORTIE"
+.TP
+\fB0\fR
+Fenêtre fermée, ou déjà ouverte.
+.TP
+\fB1\fR
+Le serveur ou la fenêtre n'a pas démarré.
+.TP
+\fB2\fR
+Arguments incorrects.
+.SH "EXEMPLE"
+.PP
+.RS 4
+.EX
+kroll\-launch.exe kroll "kroll\-engine.exe serve" "eng\-ui.exe \-\-url http://127.0.0.1:8080"
+.EE
+.RE
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBeng\-ui\fR(1)

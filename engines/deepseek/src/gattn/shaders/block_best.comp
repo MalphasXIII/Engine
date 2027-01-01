@@ -1,0 +1,14 @@
+#version 460
+// Best key of each block of groups; the last visible block always wins.
+#include "attn.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t scores, o; uint n, stride, out_stride, first, ratio, block_size; } pc;
+void main() {
+    const uint b = gl_GlobalInvocationID.x, p = gl_WorkGroupID.y;
+    if (b >= (pc.n + pc.block_size - 1) / pc.block_size) return;
+    const uint visible = (pc.first + p + 1) / pc.ratio;
+    uint best = 0;
+    for (uint g = b * pc.block_size; g < min((b + 1) * pc.block_size, visible); ++g) best = max(best, RefU32(pc.scores).v[p * pc.stride + g]);
+    if (visible > 0 && b == (visible - 1) / pc.block_size) best = 0xffffffffu;
+    RwU32(pc.o).v[p * pc.out_stride + b] = best;
+}

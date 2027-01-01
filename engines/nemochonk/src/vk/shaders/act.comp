@@ -1,0 +1,15 @@
+#version 460
+// Converts nvec float vectors of n elements into activation records. Needs subgroup size 64.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint MODE = 0;
+layout(push_constant, scalar) uniform Push {
+    uint64_t x;       // floats, vector v starts at v * stride
+    uint64_t dst;
+    uint stride, nvec;
+} pc;
+#include "emit_act.glsl"
+void main() {
+    const uint g = gl_WorkGroupID.x, v = gl_WorkGroupID.y;
+    emit_group(MODE, pc.dst, g * pc.nvec + v, RefF32(pc.x).v[v * pc.stride + g * 64 + gl_SubgroupInvocationID]);
+}

@@ -1,0 +1,63 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/eng_core.3.md by tools/man/md2man.py. Do not edit.
+.TH "ENG_CORE" "3" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+eng_core \- interface C entre le programme et un moteur
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.EX
+#include "eng_core.h"
+
+uint32_t eng_abi_version(void);
+int32_t  eng_create(const eng_options*, eng_progress_fn, void* user, eng_engine** out, char* error, size_t error_size);
+void     eng_destroy(eng_engine*);
+int32_t  eng_generate(eng_engine*, const eng_request*, eng_text_fn, void* user, eng_finish*, char* error, size_t error_size);
+void     eng_cancel(eng_engine*);
+int32_t  eng_get_metrics(eng_engine*, eng_metrics* out);
+size_t   eng_model_id(eng_engine*, char* buffer, size_t size);
+.EE
+.RE
+.PP
+Facultatif, dans \fBeng_segments.h\fR :
+.PP
+.RS 4
+.EX
+size_t   eng_probe(eng_engine*, const char* name, char* buffer, size_t size);
+int32_t  eng_generate_segments(eng_engine*, const eng_request*, const eng_segment*, size_t segment_count,
+                               eng_text_fn, void* user, eng_finish*, char* error, size_t error_size);
+.EE
+.RE
+.SH "DESCRIPTION"
+.PP
+Chaque moteur est une DLL qui exporte ces fonctions, version 1. Les textes sont en UTF-8 avec une longueur explicite. L'appelant met \fBsizeof\fR de la structure dans \fBstruct_size\fR.
+.TP
+\fBeng_create\fR
+Charge le modèle. Bloquant. La fonction de progression reçoit les octets faits et le total ; une valeur non nulle annule.
+.TP
+\fBeng_generate\fR
+Écrit une réponse. Bloquant, une seule à la fois. Le texte arrive par morceaux, en caractères entiers.
+.TP
+\fBeng_cancel\fR
+Arrête la réponse en cours. Appelable depuis tout fil.
+.TP
+\fBeng_get_metrics\fR
+Mesures. Appelable depuis tout fil. Une valeur non mesurée vaut \fBNaN\fR ou \fBENG_U64_UNKNOWN\fR.
+.TP
+\fBeng_destroy\fR
+Libère le moteur. Aucun autre appel ne doit être en cours.
+.TP
+\fBeng_probe\fR
+Sonde en JSON : \fBprobes\fR, \fBabout\fR, \fBcycles\fR, \fBtimeline\fR, \fBloading\fR ou \fBtools\fR. \fB0\fR : sonde absente.
+.TP
+\fBeng_generate_segments\fR
+Comme \fBeng_generate\fR, mais l'invite est fournie déjà découpée en texte et en tokens de contrôle. Sert aux appels d'outils.
+.SH "VALEUR DE RETOUR"
+.PP
+\fBENG_OK\fR (0), \fBENG_E_INVALID\fR (1), \fBENG_E_NOT_READY\fR (2), \fBENG_E_CONTEXT\fR (3), \fBENG_E_FILE\fR (4), \fBENG_E_MEMORY\fR (5), \fBENG_E_GPU\fR (6), \fBENG_E_CANCELLED\fR (7), \fBENG_E_INTERNAL\fR (8).
+.SH "FICHIERS"
+.PP
+\fBrust/host/include/eng_core.h\fR, \fBrust/host/include/eng_segments.h\fR, \fBdocs/contracts/MOTEURS.md\fR
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBkroll\-http\fR(7)

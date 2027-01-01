@@ -1,0 +1,26 @@
+#version 460
+// Causal convolution of 4 taps over q | k | v, then SiLU. The last raw rows are kept in a ring of 16 positions.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint KEEP = 1;               // 0: the ring is filled apart, for more positions than it holds
+layout(push_constant, scalar) uniform Push { uint64_t q, k, v, taps, ring, o, first; } pc;
+const uint C = 16896, Q = 3072, K = 9216, V = 4608;
+float raw(uint p, uint c) {
+    if (c < Q) return RefF32(pc.q).v[p * Q + c];
+    if (c < Q + K) return RefF32(pc.k).v[p * K + c - Q];
+    return RefF32(pc.v).v[p * V + c - Q - K];
+}
+void main() {
+    const uint c = gl_GlobalInvocationID.x, p = gl_WorkGroupID.y, now = RefU32(pc.first).v[0] + p;
+    const vec4 w = RefV4(pc.taps).v[c];
+    const float mine = raw(p, c);
+    float s = w.w * mine;
+    [[unroll]] for (uint t = 1; t < 4; ++t) {        // t positions back
+        float x = 0.0;
+        if (t <= p) x = raw(p - t, c);
+        else if (now >= t) x = OutF32(pc.ring).v[((now - t) & 15u) * C + c];
+        s += w[3 - t] * x;
+    }
+    OutF32(pc.o).v[p * C + c] = s / (1.0 + exp(-s));
+    if (KEEP == 1) OutF32(pc.ring).v[(now & 15u) * C + c] = mine;
+}

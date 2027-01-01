@@ -1,0 +1,18 @@
+# eng_cpuexp: experts computed on the processor.
+add_library(eng_cpuexp STATIC src/cpu_experts.cpp src/dispatch.cpp src/prepared.cpp src/kernels_avx2.cpp src/kernels_avx512.cpp)
+target_include_directories(eng_cpuexp PUBLIC include)
+target_link_libraries(eng_cpuexp PUBLIC eng_quant eng_par eng_model)
+set_source_files_properties(src/kernels_avx2.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX2")
+set_source_files_properties(src/kernels_avx512.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX512")
+
+add_executable(cpuexp_test_kernels tests/test_kernels.cpp)
+target_link_libraries(cpuexp_test_kernels PRIVATE eng_cpuexp)
+add_test(NAME cpuexp_kernels COMMAND cpuexp_test_kernels)
+add_executable(cpuexp_test_experts tests/test_experts.cpp)
+target_link_libraries(cpuexp_test_experts PRIVATE eng_cpuexp)
+add_test(NAME cpuexp_experts COMMAND cpuexp_test_experts)
+add_executable(cpuexp_bench bench/cpuexp_bench.cpp)
+target_link_libraries(cpuexp_bench PRIVATE eng_cpuexp)
+add_executable(cpuexp_wide_bench bench/wide_bench.cpp)
+target_link_libraries(cpuexp_wide_bench PRIVATE eng_cpuexp)
+target_compile_options(cpuexp_wide_bench PRIVATE /arch:AVX512)

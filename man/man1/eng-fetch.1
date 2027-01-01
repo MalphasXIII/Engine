@@ -1,0 +1,67 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/eng-fetch.1.md by tools/man/md2man.py. Do not edit.
+.TH "ENG-FETCH" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+eng\-fetch \- télécharge et vérifie les fichiers d'un modèle
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.EX
+eng\-fetch plan \-\-manifest FICHIER
+eng\-fetch get \-\-manifest FICHIER [\-\-only NOM]... [\-\-connections N] [\-\-json]
+eng\-fetch verify \-\-manifest FICHIER [\-\-only NOM]... [\-\-json]
+eng\-fetch copy \-\-manifest FICHIER [\-\-only NOM]... [\-\-json]
+.EE
+.RE
+.SH "DESCRIPTION"
+.PP
+Lit une liste de fichiers, les télécharge avec reprise, contrôle leur taille et leur empreinte SHA-256, puis les copie si demandé. Un fichier sans empreinte connue reste en \fB.part\fR. Le format de la liste est décrit dans \fBmodel\-manifest\fR(5).
+.SH "COMMANDES"
+.TP
+\fBplan\fR
+Affiche la place nécessaire et les destinations. Ne télécharge rien.
+.TP
+\fBget\fR
+Télécharge, ou reprend un téléchargement interrompu.
+.TP
+\fBverify\fR
+Recalcule l'empreinte des fichiers présents.
+.TP
+\fBcopy\fR
+Copie chaque fichier vers ses dossiers \fBcopies\fR, puis relit la copie.
+.SH "OPTIONS"
+.TP
+\fB\-\-manifest\fR \fIFICHIER\fR
+Liste des fichiers. Obligatoire.
+.TP
+\fB\-\-only\fR \fINOM\fR
+Seulement ce fichier. Peut être répété.
+.TP
+\fB\-\-connections\fR \fIN\fR
+Avec \fBget\fR : de 1 à 16 connexions. Par défaut : 4.
+.TP
+\fB\-\-json\fR
+Progression en JSON.
+.SH "ENVIRONNEMENT"
+.TP
+\fBHF_TOKEN\fR
+Jeton Hugging Face, envoyé seulement à \fBhttps://huggingface.co\fR.
+.SH "CODE DE SORTIE"
+.TP
+\fB0\fR
+Réussite.
+.TP
+\fB1\fR
+Au moins un fichier a échoué.
+.TP
+\fB2\fR
+Arguments incorrects.
+.TP
+\fB3\fR
+Disque plein.
+.TP
+\fB130\fR
+Arrêt demandé par Ctrl+C.
+.SH "VOIR AUSSI"
+.PP
+\fBmodel\-manifest\fR(5), \fBkroll\-engine\fR(1)

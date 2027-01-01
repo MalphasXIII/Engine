@@ -1,0 +1,11 @@
+#version 460
+// Benchmark load: arithmetic only (rounds > 0), or a tiny dispatch (rounds = 0). The xor-shift keeps
+// the compiler from folding several rounds of the recurrence into one.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t dst; uint rounds; } pc;
+void main() {
+    uint a = gl_GlobalInvocationID.x;
+    for (uint i = 0; i < pc.rounds; ++i) a = (a ^ (a >> 7)) * 1664525u + 1013904223u;
+    if (gl_LocalInvocationID.x == 0) OutF32(pc.dst).v[gl_WorkGroupID.x % 64] = float(a);
+}

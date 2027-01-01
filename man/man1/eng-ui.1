@@ -1,0 +1,39 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/eng-ui.1.md by tools/man/md2man.py. Do not edit.
+.TH "ENG-UI" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+eng\-ui \- fenêtre de Kroll Engine
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.EX
+eng\-ui [\-\-url ADRESSE] [\-\-data\-dir DOSSIER]
+.EE
+.RE
+.SH "DESCRIPTION"
+.PP
+Interface Windows native, noir et or ou claire. Elle parle au serveur en HTTP et ne fait aucun calcul du modèle. Quatre pages :
+.IP \(bu 2
+\fBDiscussion\fR (Ctrl+1) : conversations, réponse, mesures.
+.IP \(bu 2
+\fBLive\fR (Ctrl+2) : écriture, lecture, cycles, mémoire et activité.
+.IP \(bu 2
+\fBModèles\fR (Ctrl+3) : modèle chargé, dossier, changement de modèle.
+.IP \(bu 2
+\fBRéglages\fR (Ctrl+4).
+.PP
+Échap arrête la réponse en cours. La page Live fait mesurer les cycles par le moteur, ce qui ralentit l'écriture pendant qu'elle est ouverte.
+.SH "OPTIONS"
+.TP
+\fB\-\-url\fR \fIADRESSE\fR
+Adresse du serveur. Par défaut : \fBhttp://127.0.0.1:8080\fR.
+.TP
+\fB\-\-data\-dir\fR \fIDOSSIER\fR
+Dossier des conversations et des réglages. Par défaut : \fB%APPDATA%\eKrollEngine\fR.
+.SH "ENVIRONNEMENT"
+.TP
+\fBENG_API_KEY\fR
+Clé envoyée au serveur, s'il en demande une.
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBkroll\-launch\fR(1), \fBkroll\-http\fR(7)

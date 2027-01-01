@@ -1,0 +1,17 @@
+# eng_gops: the simple steps of the model on the GPU, and a common runner for matrix products.
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/shaders.cmake)
+add_library(eng_gops STATIC src/stream_ops.cpp src/dense.cpp)
+target_include_directories(eng_gops PUBLIC include)
+target_link_libraries(eng_gops PUBLIC eng_vk)
+eng_embed_shaders(eng_gops eng::gops element rms_norm hc_dot hc_coef engram route)
+
+add_executable(gops_test tests/test_gops.cpp)
+target_include_directories(gops_test PRIVATE ../vk/tests)
+target_link_libraries(gops_test PRIVATE eng_gops eng_model eng_quant)
+add_executable(dense_bench tools/dense_bench.cpp)
+target_include_directories(dense_bench PRIVATE ../vk/tests tests)
+target_link_libraries(dense_bench PRIVATE eng_gops eng_model eng_quant)
+add_test(NAME gops COMMAND gops_test)
+add_test(NAME gops_validation COMMAND gops_test --validation)
+set_tests_properties(gops_validation PROPERTIES ENVIRONMENT "VK_ADD_LAYER_PATH=${ENG_VULKAN_SDK}/Bin")
+set_tests_properties(gops gops_validation PROPERTIES RUN_SERIAL TRUE LABELS gpu)

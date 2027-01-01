@@ -1,0 +1,14 @@
+#version 460
+// Benchmark: reads 64 KiB per workgroup, 16 bytes per load, and folds everything into one word.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(buffer_reference, scalar, buffer_reference_align = 16) readonly buffer RefV4 { uvec4 v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) buffer OutU32 { uint v[]; };
+layout(push_constant, scalar) uniform Push { uint64_t src, dst; } pc;
+void main() {
+    const uint wg = gl_WorkGroupID.x;
+    uvec4 s = uvec4(0);
+    for (uint i = 0; i < 64; ++i) s += RefV4(pc.src).v[wg * 4096 + i * 64 + gl_LocalInvocationID.x];
+    const uint sum = subgroupAdd(s.x + s.y + s.z + s.w);
+    if (subgroupElect()) atomicAdd(OutU32(pc.dst).v[0], sum);
+}

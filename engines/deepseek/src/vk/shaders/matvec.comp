@@ -1,0 +1,18 @@
+#version 460
+// y[slot][row] = W[row] . x[slot], one job per workgroup row (y). Jobs are independent.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+#include "rowdot.glsl"
+layout(constant_id = 2) const uint TYPE = 41;
+layout(push_constant, scalar) uniform Push { uint64_t jobs, grid; } pc;
+void main() {
+    const Job job = RefJob(pc.jobs).v[gl_WorkGroupID.y];
+    const uint row = gl_GlobalInvocationID.x;
+    if (row >= job.rows) return;
+    bind_vectors(job);
+    row_dot(TYPE, job.w, row * job.row_bytes, job.cols, pc.grid);
+    // Keep every store after the last activation read: with a store before it (for instance several
+    // rows per invocation in a loop) the compiler no longer uses scalar loads for the activations.
+    OutF32 y = OutF32(job.y);
+    [[unroll]] for (uint v = 0; v < BATCH; ++v) y.v[v * job.rows + row] = g_sum[v];
+}

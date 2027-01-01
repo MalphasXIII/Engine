@@ -1,0 +1,23 @@
+#version 460
+// First half of an expert: h = silu(min(gate x, 10)) * clamp(up x, -10, 10), written directly as
+// activation records for the down projection. Needs subgroup size 64: one workgroup = one group.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+#include "rowdot.glsl"
+#include "emit_act.glsl"
+layout(constant_id = 2) const uint TYPE_GATE = 41;
+layout(constant_id = 4) const uint TYPE_UP = 41;
+layout(push_constant, scalar) uniform Push { uint64_t jobs, grid_gate, grid_up; } pc;
+void main() {
+    const Job job = RefJob(pc.jobs).v[gl_WorkGroupID.y];
+    const uint group = gl_WorkGroupID.x, row = group * 64 + gl_SubgroupInvocationID;
+    bind_vectors(job);
+    row_dot(TYPE_GATE, job.w, row * job.row_bytes, job.cols, pc.grid_gate);
+    float gate[BATCH];
+    [[unroll]] for (uint v = 0; v < BATCH; ++v) gate[v] = min(g_sum[v], 10.0);
+    row_dot(TYPE_UP, job.w2, row * job.row_bytes2, job.cols, pc.grid_up);
+    [[unroll]] for (uint v = 0; v < BATCH; ++v) {
+        const float h = gate[v] / (1.0 + exp(-gate[v])) * clamp(g_sum[v], -10.0, 10.0);
+        emit_group(MODE, job.y, group * BATCH + v, h);
+    }
+}

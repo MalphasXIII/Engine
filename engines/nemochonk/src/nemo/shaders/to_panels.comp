@@ -1,0 +1,9 @@
+#version 460
+// Rows of floats to halves in panels of 16 positions, as product.comp reads them. Two positions of a column per invocation.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t x, o; uint width; } pc;
+void main() {
+    const uint i = gl_GlobalInvocationID.x, c = i / 8, p = gl_WorkGroupID.y * 16 + i % 8 * 2;
+    OutU32(pc.o).v[gl_WorkGroupID.y * 8 * pc.width + i] = packHalf2x16(vec2(RefF32(pc.x).v[p * pc.width + c], RefF32(pc.x).v[(p + 1) * pc.width + c]));
+}

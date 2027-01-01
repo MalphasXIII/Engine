@@ -1,0 +1,22 @@
+#version 460
+// Workgroup (run of 64 elements, group of heads, pos): weighted sum of the rows, rotated back.
+#include "core.glsl"
+void main() {
+    const uint run = gl_WorkGroupID.x, hg = gl_WorkGroupID.y, pos = gl_WorkGroupID.z, at = run * 64 + gl_SubgroupInvocationID;
+    RefF32 r = RefF32(pc.rows_at + uint64_t(pos * MAX_SLOTS) * 2048);
+    RefF32 w = RefF32(pc.weights + uint64_t(pos * 64 + hg * HEADS) * MAX_SLOTS * 4);
+    float s[HEADS];
+    [[unroll]] for (uint h = 0; h < HEADS; ++h) s[h] = 0.0;
+    for (uint slot = 0; slot < pc.slots; slot += 16) {
+        float v[16];
+        [[unroll]] for (uint u = 0; u < 16; ++u) v[u] = r.v[(slot + u) * 512 + at];
+        [[unroll]] for (uint h = 0; h < HEADS; ++h)
+            [[unroll]] for (uint u = 0; u < 16; ++u) s[h] = fma(v[u], w.v[h * MAX_SLOTS + slot + u], s[h]);
+    }
+    if (run == 7) {
+        const vec2 cs = rope_at(pc.rope, pos);
+        [[unroll]] for (uint h = 0; h < HEADS; ++h) s[h] = rotate_back(s[h], cs);
+    }
+    OutF32 o = OutF32(pc.o + uint64_t(pos * 64 + hg * HEADS) * 2048);
+    [[unroll]] for (uint h = 0; h < HEADS; ++h) o.v[h * 512 + at] = s[h];
+}

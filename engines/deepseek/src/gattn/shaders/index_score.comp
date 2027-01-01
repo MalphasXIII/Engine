@@ -1,0 +1,58 @@
+#version 460
+// Sort key of the score of each compressed group for each position. The products of the 4-bit values are exact integers.
+#include "attn.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint LIST = 0;             // 1: only the groups of the candidate blocks, one position per workgroup z
+layout(push_constant, scalar) uniform Push {
+    uint64_t keys, q, w, o, blocks, block_counts;
+    uint n, stride, first, ratio, npos, block_size;
+    float scale;
+} pc;
+uint k[32];
+float ks[4];
+uint sort_score(uint p) {
+    RefU32 q = RefU32(pc.q + p * 32 * IQ_WORDS * 4);
+    RefF32 w = RefF32(pc.w + p * 32 * 4);
+    float sum = 0.0;
+    for (uint h = 0; h < 32; ++h) {
+        float d = 0.0;
+        [[unroll]] for (uint b = 0; b < 4; ++b) {
+            int s = 0;
+            [[unroll]] for (uint j = 0; j < 8; ++j) s += dotPacked4x8EXT(int(q.v[h * IQ_WORDS + b * 8 + j]), int(k[b * 8 + j]));
+            d += float(s) * uintBitsToFloat(q.v[h * IQ_WORDS + 32 + b]) * ks[b];
+        }
+        sum += max(d, 0.0) * w.v[h];
+    }
+    return sort_key(sum * pc.scale);
+}
+void main() {
+    const uint r = gl_GlobalInvocationID.x, z = gl_WorkGroupID.z;
+    if (r >= pc.n) return;
+    uint g = r;
+    if (LIST == 1) {
+        const uint slot = r / pc.block_size;
+        g = 0xffffffffu;
+        if (slot < RefU32(pc.block_counts).v[z]) g = RefU32(pc.blocks).v[z * CAND_STRIDE + slot] * pc.block_size + r % pc.block_size;
+        if (g >= (pc.first + z + 1) / pc.ratio) { RwU32(pc.o).v[z * pc.stride + r] = 0; return; }
+    }
+    RefU32 key = RefU32(pc.keys + uint64_t(g) * KEY_WORDS * 4);
+    uint raw[17];
+    [[unroll]] for (uint j = 0; j < 17; ++j) raw[j] = key.v[j];
+    [[unroll]] for (uint j = 0; j < 32; ++j) {
+        // Four nibbles to four bytes, then rank -> twice the value (0 1 2 3 4 6 8 12), then the sign.
+        uint n = (raw[j / 2] >> (16 * (j % 2))) & 0xffffu;
+        n = (n | (n << 8)) & 0x00ff00ffu;
+        n = (n | (n << 4)) & 0x0f0f0f0fu;
+        const uint v = n & 0x07070707u, big = (v >> 2) & 0x01010101u, top = big & (v >> 1) & v, sign = (n >> 3) & 0x01010101u;
+        const uint mag = v + (v & (big * 3)) + top * 2;
+        k[j] = (mag ^ (sign * 255)) + sign;              // a zero never has its sign set
+    }
+    [[unroll]] for (uint b = 0; b < 4; ++b) ks[b] = pow2(bitfieldExtract(int(raw[16]), int(8 * b), 8));
+    if (LIST == 1) {
+        RwU32(pc.o).v[z * pc.stride + r] = sort_score(z);
+        return;
+    }
+    uint s[8];
+    for (uint p = 0; p < pc.npos; ++p) s[p] = sort_score(p);
+    for (uint p = 0; p < pc.npos; ++p) RwU32(pc.o).v[p * pc.stride + r] = g < (pc.first + p + 1) / pc.ratio ? s[p] : 0u;
+}

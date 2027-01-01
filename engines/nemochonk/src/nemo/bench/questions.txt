@@ -1,0 +1,10 @@
+code|Écris en Python une classe LRUCache avec une capacité fixe, get et put en temps constant, sans utiliser functools. Donne le code puis trois tests.
+code|Écris en Rust une fonction qui lit un fichier de journal ligne par ligne, compte les erreurs par heure et rend le résultat trié. Gère les lignes mal formées.
+prose|Écris le début d'une nouvelle : une gardienne de phare reçoit une lettre postée quarante ans plus tôt. Soigne l'atmosphère, évite les clichés.
+prose|Raconte, dans un texte continu et sans liste, comment une petite ville de montagne a changé après la fermeture de sa gare.
+validation de code|Relis ce code et dis ce qui ne va pas, du plus grave au moins grave, avec les corrections : `def save(user, items=[]): items.append(user.id); db = sqlite3.connect("app.db"); db.execute(f"INSERT INTO log VALUES ('{user.name}', {len(items)})"); return items`
+validation de code|Valide ou refuse cette fonction C++ et justifie : `std::string_view name(int id) { std::string s = "user_" + std::to_string(id); if (id < 0) return {}; return s; }`. Propose une version correcte et les tests qui auraient trouvé le problème.
+conseil technique|Mon service PostgreSQL ralentit chaque matin vers 9 h alors que le processeur reste à 30 %. Que dois-je vérifier, dans quel ordre, et avec quelles commandes ?
+conseil technique|J'hésite entre un SSD NVMe de plus et 64 Go de mémoire vive pour faire tourner de gros modèles de langage en local. Explique comment décider et ce que je dois mesurer d'abord.
+architecture logicielle|Conçois l'architecture d'une application de prise de rendez-vous pour 200 cabinets médicaux : composants, données, pannes, sécurité. Justifie tes choix et ce que tu refuses de faire au début.
+architecture logicielle|Notre application monolithique met 40 minutes à se déployer et trois équipes se gênent. Faut-il passer aux microservices ? Propose un plan par étapes avec les critères pour s'arrêter.

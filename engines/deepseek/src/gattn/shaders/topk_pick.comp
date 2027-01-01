@@ -1,0 +1,23 @@
+#version 460
+#include "topk.glsl"
+void main() {
+    const uint me = gl_SubgroupInvocationID;
+    RwU32 st = RwU32(pc.state + gl_WorkGroupID.x * STATE * 4);
+    const uint left = pc.pass == 0 ? pc.k : st.v[257], prefix = pc.pass == 0 ? 0u : st.v[256];
+    const bool none = pc.pass > 0 && st.v[258] != 0;
+    uint above = 0, digit = 0xffffffffu, before = 0;
+    for (uint b = 0; b < 4; ++b) {                       // bins from the largest to the smallest
+        const uint bin = 255 - (b * 64 + me), c = st.v[bin];
+        st.v[bin] = 0;
+        const uint lower = above + subgroupExclusiveAdd(c);
+        const bool here = lower < left && lower + c >= left;
+        digit = min(digit, subgroupMin(here ? bin : 0xffffffffu));
+        before = max(before, subgroupMax(here ? lower : 0u));
+        above += subgroupAdd(c);
+    }
+    if (me != 0) return;
+    if (pc.pass == 0) st.v[258] = digit == 0xffffffffu ? 1 : 0;      // fewer than k keys: all are taken
+    if (none || digit == 0xffffffffu) { st.v[256] = 0; st.v[257] = 0; return; }
+    st.v[256] = (prefix << 8) | digit;
+    st.v[257] = left - before;
+}

@@ -1,0 +1,12 @@
+/build/
+/dist/
+/models/
+/toolchain/
+target/
+__pycache__/
+# Model weights, usage logs and local settings never belong here.
+*.gguf
+*.safetensors
+*.nc_eprof
+*.log
+/config/engine.json

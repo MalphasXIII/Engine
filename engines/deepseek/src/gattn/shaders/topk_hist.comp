@@ -1,0 +1,19 @@
+#version 460
+#include "topk.glsl"
+shared uint hist[256];
+void main() {
+    const uint p = gl_WorkGroupID.y, me = gl_LocalInvocationIndex;
+    for (uint i = me; i < 256; i += 64) hist[i] = 0;
+    barrier();
+    RwU32 st = RwU32(pc.state + p * STATE * 4);
+    const uint prefix = st.v[256], shift = 24 - 8 * pc.pass;
+    if (pc.pass > 0 && st.v[258] != 0) return;
+    for (uint j = 0; j < 2 * PER_LANE; ++j) {
+        const uint i = (gl_WorkGroupID.x * 2 * PER_LANE + j) * 64 + me;
+        if (i >= pc.n) break;
+        const uint key = RefU32(pc.keys).v[p * pc.stride + i];
+        if (key != 0 && (pc.pass == 0 || (key >> (shift + 8)) == prefix)) atomicAdd(hist[(key >> shift) & 255u], 1);
+    }
+    barrier();
+    for (uint i = me; i < 256; i += 64) if (hist[i] != 0) atomicAdd(st.v[i], hist[i]);
+}

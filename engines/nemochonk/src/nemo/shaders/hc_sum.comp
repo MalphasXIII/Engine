@@ -1,0 +1,11 @@
+#version 460
+// Weighted sum of the three streams, as it is, into a ring of rows `stride` vec4 apart. 3072 wide: 12 vec4 per invocation.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t stream, o; float w0, w1, w2; uint first, ring, stride; } pc;
+void main() {
+    const uint me = gl_SubgroupInvocationID, pos = gl_WorkGroupID.x, at = pos * 3 * 768 + me, to = (pc.first + pos) % pc.ring * pc.stride + me;
+    RefV4 s = RefV4(pc.stream);
+    [[unroll]] for (uint i = 0; i < 12; ++i)
+        OutV4(pc.o).v[to + i * 64] = pc.w0 * s.v[at + i * 64] + pc.w1 * s.v[at + 768 + i * 64] + pc.w2 * s.v[at + 1536 + i * 64];
+}

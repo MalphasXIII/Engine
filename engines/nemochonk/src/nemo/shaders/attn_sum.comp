@@ -1,0 +1,29 @@
+#version 460
+// One head per workgroup: softmax of its scores, then the weighted sum of the values, 4 of the 256 per invocation.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t scores, values, ids, counts, o; uint first; } pc;
+void main() {
+    const uint row = gl_WorkGroupID.x, p = row / 16, me = gl_SubgroupInvocationID;
+    const uint n = pc.ids != 0 ? RefU32(pc.counts).v[p] : pc.first + p + 1;
+    OutF32 s = OutF32(pc.scores + uint64_t(row) * LIST * 4);
+    float peak = -1.0 / 0.0, sum = 0.0;
+    for (uint j = me; j < n; j += 64) peak = max(peak, s.v[j]);
+    peak = subgroupMax(peak);
+    for (uint j = me; j < n; j += 64) { const float e = exp(s.v[j] - peak); s.v[j] = e; sum += e; }
+    sum = subgroupAdd(sum);
+    memoryBarrierBuffer();
+    barrier();
+    vec4 o = vec4(0.0);
+    for (uint j = 0; j < n; j += 16) {
+        uvec2 v[16];
+        float w[16];
+        [[unroll]] for (uint i = 0; i < 16; ++i) {
+            const uint k = min(j + i, n - 1), id = pc.ids != 0 ? RefU32(pc.ids).v[p * LIST + k] : k;
+            w[i] = j + i < n ? s.v[k] : 0.0;
+            v[i] = RefU2(pc.values).v[id * 64 + me];
+        }
+        [[unroll]] for (uint i = 0; i < 16; ++i) o += w[i] * half4(v[i]);
+    }
+    OutV4(pc.o).v[row * 64 + me] = o / sum;
+}

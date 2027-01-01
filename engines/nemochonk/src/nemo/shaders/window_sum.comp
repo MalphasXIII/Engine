@@ -1,0 +1,36 @@
+#version 460
+// Softmax of the scores of one head, then the weighted sum of its values: 4 of the 128 for half of the invocations each.
+#include "nemo.glsl"
+#extension GL_KHR_shader_subgroup_shuffle : require
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint HEADS = 16;
+layout(constant_id = 1) const uint KEYS = 2;
+layout(constant_id = 2) const uint WINDOW = 2048;
+layout(constant_id = 3) const uint SPAN = 2112;      // room for the scores of one head
+layout(push_constant, scalar) uniform Push { uint64_t scores, values, o; uint first, ring, last; } pc;
+void main() {
+    const uint group = gl_WorkGroupID.x, me = gl_SubgroupInvocationID, now = pc.first + group / HEADS, from = now + 1 - min(now + 1, WINDOW), n = max(now, pc.last) + 1 - from;
+    OutF32 s = OutF32(pc.scores + uint64_t(group) * SPAN * 4);
+    float peak = -1.0 / 0.0, sum = 0.0;
+    for (uint j = me; j < n; j += 64) peak = max(peak, s.v[j]);
+    peak = subgroupMax(peak);
+    for (uint j = me; j < n; j += 64) { const float e = exp(s.v[j] - peak); s.v[j] = e; sum += e; }
+    sum = subgroupAdd(sum);
+    memoryBarrierBuffer();
+    barrier();
+    // Invocations m and m + 32 share the 4 values m, one takes the even positions and the other the odd ones.
+    const uint m = me % 32, odd = me / 32, head = (group % HEADS) / (HEADS / KEYS);
+    vec4 o = vec4(0.0);
+    for (uint j = odd; j < n; j += 32) {
+        uvec2 v[16];
+        float w[16];
+        [[unroll]] for (uint i = 0; i < 16; ++i) {
+            const uint k = min(j + 2 * i, n - 1);
+            w[i] = j + 2 * i < n ? s.v[k] : 0.0;
+            v[i] = RefU2(pc.values).v[((from + k) % pc.ring * KEYS + head) * 32 + m];
+        }
+        [[unroll]] for (uint i = 0; i < 16; ++i) o += w[i] * half4(v[i]);
+    }
+    o += subgroupShuffle(o, me ^ 32u);
+    if (me < 32) OutV4(pc.o).v[group * 32 + me] = o / sum;
+}

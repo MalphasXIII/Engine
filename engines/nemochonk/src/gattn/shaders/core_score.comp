@@ -1,0 +1,18 @@
+#version 460
+// Workgroup (tile of 64 rows, group of heads, pos): one row per lane.
+#include "core.glsl"
+void main() {
+    const uint slot = gl_GlobalInvocationID.x, hg = gl_WorkGroupID.y, pos = gl_WorkGroupID.z;
+    RefF32 r = RefF32(pc.rows_at + ROWS_BYTES + uint64_t(pos * (MAX_SLOTS / 64) + gl_WorkGroupID.x) * 131072);
+    RefF32 q = RefF32(pc.q + uint64_t(pos * 64 + hg * HEADS) * 2048);
+    float s[HEADS];
+    [[unroll]] for (uint h = 0; h < HEADS; ++h) s[h] = 0.0;
+    for (uint d = 0; d < 512; d += 16) {
+        float v[16];
+        [[unroll]] for (uint u = 0; u < 16; ++u) v[u] = r.v[(d + u) * 64 + gl_SubgroupInvocationID];
+        [[unroll]] for (uint h = 0; h < HEADS; ++h)
+            [[unroll]] for (uint u = 0; u < 16; ++u) s[h] = fma(v[u], q.v[h * 512 + d + u], s[h]);
+    }
+    OutF32 o = OutF32(pc.weights + uint64_t(pos * 64 + hg * HEADS) * MAX_SLOTS * 4);
+    [[unroll]] for (uint h = 0; h < HEADS; ++h) o.v[h * MAX_SLOTS + slot] = s[h];
+}

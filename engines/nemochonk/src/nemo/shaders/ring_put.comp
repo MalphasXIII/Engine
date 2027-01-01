@@ -1,0 +1,9 @@
+#version 460
+// Rows of floats to half floats in a ring of positions. One workgroup covers 256 elements of one row.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t x, o; uint first, ring, width; } pc;
+void main() {
+    const uint row = gl_WorkGroupID.y, i = gl_GlobalInvocationID.x, w = pc.width / 4;
+    if (i < w) OutU2(pc.o).v[((pc.first + row) % pc.ring) * w + i] = pack4(RefV4(pc.x).v[row * w + i]);
+}

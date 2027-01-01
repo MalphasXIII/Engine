@@ -1,0 +1,14 @@
+#version 460
+// Rows of halves in the order of a list, into panels of 16 positions as product.comp reads them. Two rows per workgroup.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t x, list, o; uint width; } pc;   // width: a multiple of 128
+void main() {
+    const uint me = gl_LocalInvocationIndex, to = gl_WorkGroupID.x * 2, n = pc.width / 2;
+    const uint a = RefU32(pc.list).v[to] * n, b = RefU32(pc.list).v[to + 1] * n, at = ((to & ~15u) * pc.width + (to & 15u)) / 2;
+    for (uint i = me; i < n; i += 64) {
+        const uint u = RefU32(pc.x).v[a + i], v = RefU32(pc.x).v[b + i];
+        OutU32(pc.o).v[at + 16 * i] = (u & 0xffffu) | (v << 16);
+        OutU32(pc.o).v[at + 16 * i + 8] = (u >> 16) | (v & 0xffff0000u);
+    }
+}

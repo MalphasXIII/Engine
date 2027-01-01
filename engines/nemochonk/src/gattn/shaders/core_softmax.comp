@@ -1,0 +1,27 @@
+#version 460
+// Workgroup (head, pos): scores -> weights. The sink takes weight and adds no value.
+#include "core.glsl"
+void main() {
+    const uint head = gl_WorkGroupID.x, pos = gl_WorkGroupID.y;
+    OutF32 w = OutF32(pc.weights + uint64_t(pos * 64 + head) * MAX_SLOTS * 4);
+    const uint count = RefU32(pc.ranges).v[2 * pos + 1];
+    const uint chosen = pc.slots > pc.sel_first ? RefU32(pc.counts).v[pos] : 0;
+    const float sink = RefF32(pc.sink).v[head];
+    float s[11];
+    float top = sink;
+    [[unroll]] for (uint t = 0; t < 11; ++t) {
+        const uint slot = t * 64 + gl_SubgroupInvocationID;
+        const bool valid = slot < 128 ? slot < count : slot < pc.sel_first ? slot - 128 < pc.extra_rows : slot - pc.sel_first < chosen;
+        s[t] = -1e30;
+        if (slot < pc.slots && valid) s[t] = w.v[slot] * 0.0441941738;           // 1 / sqrt(512)
+        top = max(top, s[t]);
+    }
+    top = subgroupMax(top);
+    float sum = 0.0;
+    [[unroll]] for (uint t = 0; t < 11; ++t) { s[t] = s[t] == -1e30 ? 0.0 : exp_exact(s[t] - top); sum += s[t]; }
+    const float inv = 1.0 / (subgroupAdd(sum) + exp_exact(sink - top));
+    [[unroll]] for (uint t = 0; t < 11; ++t) {
+        const uint slot = t * 64 + gl_SubgroupInvocationID;
+        if (slot < pc.slots) w.v[slot] = s[t] * inv;
+    }
+}

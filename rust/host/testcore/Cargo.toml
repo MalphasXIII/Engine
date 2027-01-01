@@ -1,0 +1,8 @@
+[package]
+name = "eng-testcore"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "eng_core"
+crate-type = ["cdylib"]

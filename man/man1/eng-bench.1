@@ -1,0 +1,58 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/eng-bench.1.md by tools/man/md2man.py. Do not edit.
+.TH "ENG-BENCH" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+eng\-bench \- mesure la vitesse et la qualité d'un serveur
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.EX
+eng\-bench run \-\-suite FICHIER \-\-out DOSSIER [\-\-url ADRESSE] [\-\-mode MODE] [\-\-label TEXTE] [\-\-repeat N]
+eng\-bench compare RAPPORT RAPPORT [\-\-fail\-if\-slower POURCENT]
+eng\-bench report RAPPORT...
+.EE
+.RE
+.SH "DESCRIPTION"
+.PP
+Pose les questions d'une suite à un serveur et enregistre \fBreport.json\fR. Les suites \fBspeed.json\fR et \fBquality.json\fR sont dans \fBrust/bench/suites\fR. Les passages d'échauffement sont enregistrés, mais ne comptent pas dans les médianes.
+.PP
+\fBcompare\fR signale un écart quand il dépasse deux fois la somme des écarts absolus médians. C'est une règle descriptive, pas un test statistique.
+.SH "OPTIONS"
+.TP
+\fB\-\-suite\fR \fIFICHIER\fR
+Suite à jouer.
+.TP
+\fB\-\-out\fR \fIDOSSIER\fR
+Dossier du rapport.
+.TP
+\fB\-\-url\fR \fIADRESSE\fR
+Serveur. Par défaut : \fBhttp://127.0.0.1:8080\fR.
+.TP
+\fB\-\-mode\fR \fIMODE\fR
+\fBexact\fR (par défaut), \fBperformance\fR ou \fBapprox\fR.
+.TP
+\fB\-\-label\fR \fITEXTE\fR
+Nom donné au rapport.
+.TP
+\fB\-\-repeat\fR \fIN\fR
+Nombre de passages, à la place de celui de la suite.
+.TP
+\fB\-\-fail\-if\-slower\fR \fIPOURCENT\fR
+Avec \fBcompare\fR : échoue si le deuxième rapport est plus lent de plus de ce pourcentage.
+.SH "ENVIRONNEMENT"
+.TP
+\fBENG_API_KEY\fR
+Clé envoyée au serveur.
+.SH "CODE DE SORTIE"
+.TP
+\fB0\fR
+Réussite.
+.TP
+\fB1\fR
+Erreur, réponse manquante ou comparaison non acceptée.
+.TP
+\fB2\fR
+Arguments incorrects.
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBnemo\-tools\fR(1), \fBdeepseek\-tools\fR(1)

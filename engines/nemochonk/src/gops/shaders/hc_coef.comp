@@ -1,0 +1,39 @@
+#version 460
+// The coefficients of one position per invocation, from the products of hc_dot.
+// Every load comes first, and no array is indexed by a variable (see route.comp).
+#include "common.glsl"
+#include "math.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t dots, scale, base, pre, post, comb; uint npos, width, iters; float norm_eps, eps; } pc;
+void main() {
+    const uint pos = gl_GlobalInvocationID.x;
+    if (pos >= pc.npos) return;
+    RefF32 m = RefF32(pc.dots + pos * 25 * 4), sc = RefF32(pc.scale), ba = RefF32(pc.base);
+    float l[24], shift[24];
+    [[unroll]] for (uint i = 0; i < 24; ++i) { l[i] = m.v[i]; shift[i] = ba.v[i]; }
+    const float power = m.v[24], s0 = sc.v[0], s1 = sc.v[1], s2 = sc.v[2];
+    const float r = 1.0 / sqrt(power / float(pc.width) + pc.norm_eps);
+    [[unroll]] for (uint i = 0; i < 24; ++i) l[i] = l[i] * r * (i < 4 ? s0 : i < 8 ? s1 : s2) + shift[i];
+    [[unroll]] for (uint j = 0; j < 4; ++j) {
+        OutF32(pc.pre).v[pos * 4 + j] = sigmoid(l[j]) + pc.eps;
+        OutF32(pc.post).v[pos * 4 + j] = 2.0 * sigmoid(l[4 + j]);
+    }
+    vec4 t[4];                                           // t[j] holds row j of the matrix
+    [[unroll]] for (uint j = 0; j < 4; ++j) {
+        const vec4 v = vec4(l[8 + 4 * j], l[9 + 4 * j], l[10 + 4 * j], l[11 + 4 * j]);
+        const float top = max(max(v.x, v.y), max(v.z, v.w));
+        const vec4 e = vec4(exp_exact(v.x - top), exp_exact(v.y - top), exp_exact(v.z - top), exp_exact(v.w - top));
+        t[j] = e / (e.x + e.y + e.z + e.w) + pc.eps;
+    }
+    for (uint it = 0; it < pc.iters; ++it) {
+        if (it > 0) { [[unroll]] for (uint j = 0; j < 4; ++j) t[j] /= pc.eps + t[j].x + t[j].y + t[j].z + t[j].w; }
+        const vec4 sum = pc.eps + t[0] + t[1] + t[2] + t[3];
+        [[unroll]] for (uint j = 0; j < 4; ++j) t[j] /= sum;
+    }
+    [[unroll]] for (uint j = 0; j < 4; ++j) {
+        OutF32(pc.comb).v[pos * 16 + 4 * j] = t[j].x;
+        OutF32(pc.comb).v[pos * 16 + 4 * j + 1] = t[j].y;
+        OutF32(pc.comb).v[pos * 16 + 4 * j + 2] = t[j].z;
+        OutF32(pc.comb).v[pos * 16 + 4 * j + 3] = t[j].w;
+    }
+}

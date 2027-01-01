@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "speed",
+  "warmup": 1,
+  "repeat": 5,
+  "cases": [
+    {"id":"short","kind":"speed","prompt":"Décris en 12 phrases comment préparer un potager sur un balcon.","max_tokens":256,"temperature":0,"seed":1,"reasoning_effort":"none"},
+    {"id":"long-4k","kind":"speed","prompt_fill":{"words":3000,"seed":7,"question":"Écris un paragraphe où figurent trois mots distincts du texte précédent."},"max_tokens":128,"temperature":0,"seed":1,"reasoning_effort":"none"}
+  ]
+}

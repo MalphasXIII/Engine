@@ -1,0 +1,18 @@
+#version 460
+// Scaled products of one head (y) with the keys it may read, 64 per workgroup.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t q, keys, ids, counts, o; uint first; } pc;
+void main() {
+    const uint j = gl_GlobalInvocationID.x, row = gl_WorkGroupID.y, p = row / 16;
+    const uint n = pc.ids != 0 ? RefU32(pc.counts).v[p] : pc.first + p + 1;
+    if (j >= n) return;
+    const uint at = (pc.ids != 0 ? RefU32(pc.ids).v[p * LIST + j] : j) * 64;
+    float s = 0.0;
+    [[dont_unroll]] for (uint b = 0; b < 64; b += 16) {
+        uvec2 k[16];
+        [[unroll]] for (uint i = 0; i < 16; ++i) k[i] = RefU2(pc.keys).v[at + b + i];
+        [[unroll]] for (uint i = 0; i < 16; ++i) s += dot(half4(k[i]), RefV4(pc.q).v[row * 64 + b + i]);
+    }
+    OutF32(pc.o).v[row * LIST + j] = s / 16.0;
+}

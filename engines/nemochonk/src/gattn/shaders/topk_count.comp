@@ -1,0 +1,18 @@
+#version 460
+#include "topk.glsl"
+void main() {
+    const uint p = gl_WorkGroupID.y, x = gl_WorkGroupID.x, limit = RefU32(pc.state + p * STATE * 4).v[256];
+    uvec2 c = uvec2(0);
+    for (uint j = 0; j < PER_LANE; ++j) {
+        const uint i = x * CHUNK + j * 64 + gl_SubgroupInvocationID;
+        if (i >= pc.n) break;
+        const uint key = RefU32(pc.keys).v[p * pc.stride + i];
+        c += uvec2(key > limit, key != 0 && key == limit);
+    }
+    c = subgroupAdd(c);
+    if (subgroupElect()) {
+        RwU32 o = RwU32(pc.chunks + (p * (pc.stride / CHUNK + 1) + x) * 8);
+        o.v[0] = c.x;
+        o.v[1] = c.y;
+    }
+}

@@ -1,0 +1,44 @@
+#version 460
+// One workgroup per row. Loads are grouped: a loop that waits for each load in turn is ten times slower on so
+// few workgroups. Steps of 2048 elements (8 x 4 per invocation), one of 1024, then 64 by 64.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer RefV4 { vec4 v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutV4 { vec4 v[]; };
+layout(push_constant, scalar) uniform Push { uint64_t x, w, o; uint width; float eps; } pc;
+void main() {
+    const uint base = gl_WorkGroupID.x * pc.width, me = gl_SubgroupInvocationID, whole = pc.width & ~2047u;
+    const uint64_t from = pc.x + uint64_t(base) * 4, to = pc.o + uint64_t(base) * 4;
+    RefF32 x = RefF32(from), w = RefF32(pc.w);
+    RefV4 x4 = RefV4(from), w4 = RefV4(pc.w);
+    float s = 0.0;
+    uint i = 0;                                          // elements done
+    for (; i < whole; i += 2048) {
+        vec4 v[8];
+        [[unroll]] for (uint q = 0; q < 8; ++q) v[q] = x4.v[i / 4 + q * 64 + me];
+        [[unroll]] for (uint q = 0; q < 8; ++q) s += dot(v[q], v[q]);
+    }
+    if (i + 1024 <= pc.width) {
+        vec4 v[4];
+        [[unroll]] for (uint q = 0; q < 4; ++q) v[q] = x4.v[i / 4 + q * 64 + me];
+        [[unroll]] for (uint q = 0; q < 4; ++q) s += dot(v[q], v[q]);
+        i += 1024;
+    }
+    for (; i < pc.width; i += 64) { const float v = x.v[i + me]; s += v * v; }
+    const float scale = 1.0 / sqrt(subgroupAdd(s) / float(pc.width) + pc.eps);
+    OutF32 o = OutF32(to);
+    OutV4 o4 = OutV4(to);
+    i = 0;
+    for (; i < whole; i += 2048) {
+        vec4 v[8];
+        [[unroll]] for (uint q = 0; q < 8; ++q) v[q] = w4.v[i / 4 + q * 64 + me] * (x4.v[i / 4 + q * 64 + me] * scale);
+        [[unroll]] for (uint q = 0; q < 8; ++q) o4.v[i / 4 + q * 64 + me] = v[q];
+    }
+    if (i + 1024 <= pc.width) {
+        vec4 v[4];
+        [[unroll]] for (uint q = 0; q < 4; ++q) v[q] = w4.v[i / 4 + q * 64 + me] * (x4.v[i / 4 + q * 64 + me] * scale);
+        [[unroll]] for (uint q = 0; q < 4; ++q) o4.v[i / 4 + q * 64 + me] = v[q];
+        i += 1024;
+    }
+    for (; i < pc.width; i += 64) o.v[i + me] = w.v[i + me] * (x.v[i + me] * scale);
+}

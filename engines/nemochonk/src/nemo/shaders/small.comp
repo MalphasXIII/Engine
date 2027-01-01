@@ -1,0 +1,22 @@
+#version 460
+// Element-wise steps, one operation per pipeline. count: elements of the dispatch.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint OP = 0;
+const uint ACTIVATE = 0, ADD = 1, COPIES = 2, CONCAT = 3, SWIGLU = 4;
+layout(push_constant, scalar) uniform Push { uint64_t a, b, o; uint count, dim; } pc;
+void main() {
+    const uint i = gl_GlobalInvocationID.x;
+    if (i >= pc.count) return;
+    OutF32 o = OutF32(pc.o);
+    if (OP == ACTIVATE) {                    // squared ReLU with a soft ceiling at 16
+        const float x = RefF32(pc.a).v[i], u = x > 0.0 ? 16.0 * tanh(min(x / 16.0, 20.0)) : 0.0;
+        o.v[i] = u * u;
+    } else if (OP == ADD) o.v[i] = RefF32(pc.a).v[i] + RefF32(pc.b).v[i];
+    else if (OP == COPIES) o.v[i] = RefF32(pc.a).v[i / (3 * pc.dim) * pc.dim + i % pc.dim];   // three equal streams
+    else if (OP == SWIGLU) { const float g = RefF32(pc.a).v[i]; o.v[i] = g / (1.0 + exp(-g)) * RefF32(pc.b).v[i]; }
+    else {                                   // rows of a, then of b
+        const uint row = i / (2 * pc.dim), c = i % (2 * pc.dim);
+        o.v[i] = c < pc.dim ? RefF32(pc.a).v[row * pc.dim + c] : RefF32(pc.b).v[row * pc.dim + c - pc.dim];
+    }
+}

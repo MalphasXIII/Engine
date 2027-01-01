@@ -1,0 +1,81 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/kroll-ps1.1.md by tools/man/md2man.py. Do not edit.
+.TH "KROLL-PS1" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+kroll\-ps1 \- compile, teste, installe et lance Kroll Engine
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.EX
+install\ekroll.ps1 \-Action Check|Build|Test|Install|Launch|Uninstall [\-Engine MOTEUR] [options]
+.EE
+.RE
+.SH "DESCRIPTION"
+.PP
+Script PowerShell pour Windows 11. Il travaille dans le dossier du dépôt et ne modifie ni le PATH ni le registre.
+.SH "ACTIONS"
+.TP
+\fBCheck\fR
+Montre le matériel et les outils présents ou absents.
+.TP
+\fBBuild\fR
+Compile la DLL du moteur choisi et les programmes Rust.
+.TP
+\fBTest\fR
+Compile, puis lance les tests C++ et Rust.
+.TP
+\fBInstall\fR
+Copie les programmes dans le dossier d'installation et contrôle chaque copie. Une configuration existante est conservée.
+.TP
+\fBLaunch\fR
+Démarre le serveur installé, attend sa réponse, puis ouvre la fenêtre.
+.TP
+\fBUninstall\fR
+Retire les programmes installés et inchangés. Le modèle, la configuration et les fichiers modifiés restent.
+.SH "OPTIONS"
+.TP
+\fB\-Engine\fR \fIMOTEUR\fR
+\fBnemochonk\fR (par défaut) ou \fBdeepseek\fR. La DLL est installée sous le nom \fBeng_core.dll\fR.
+.TP
+\fB\-InstallDir\fR \fIDOSSIER\fR
+Par défaut : \fBdist\fR.
+.TP
+\fB\-VulkanSdk\fR \fIDOSSIER\fR
+SDK Vulkan. Par défaut : la variable \fBVULKAN_SDK\fR.
+.TP
+\fB\-RustHome\fR \fIDOSSIER\fR
+Outils Rust locaux. Par défaut : \fBtoolchain\fR, puis le PATH.
+.TP
+\fB\-ModelManifest\fR \fIFICHIER\fR
+Liste des fichiers du modèle, à contrôler aussi. Voir \fBmodel\-manifest\fR(5).
+.TP
+\fB\-Jobs\fR \fIN\fR
+Compilations en parallèle. 0 : un par cœur.
+.TP
+\fB\-Root\fR \fIDOSSIER\fR
+Racine du dépôt, si ce n'est pas le dossier parent du script.
+.TP
+\fB\-NoUi\fR
+Avec \fBLaunch\fR : sans la fenêtre.
+.TP
+\fB\-Json\fR
+Bilan en JSON.
+.TP
+\fB\-WhatIf\fR
+Montre l'action sans la faire.
+.SH "CODE DE SORTIE"
+.TP
+\fB0\fR
+Réussite.
+.TP
+\fB1\fR
+Échec d'une étape.
+.TP
+\fB2\fR
+Argument ou configuration invalide.
+.TP
+\fB3\fR
+Outil ou fichier manquant.
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBengine.json\fR(5)

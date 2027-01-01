@@ -1,0 +1,7 @@
+#version 460
+#include "core.glsl"
+void main() {
+    const uint pos = gl_WorkGroupID.y;
+    OutF32 q = OutF32(pc.q + uint64_t(pos * 64 + gl_WorkGroupID.x) * 2048 + 448 * 4);
+    q.v[gl_SubgroupInvocationID] = rotate(q.v[gl_SubgroupInvocationID], rope_at(pc.rope, pos));
+}

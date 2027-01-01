@@ -1,0 +1,59 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/nemo-tools.1.md by tools/man/md2man.py. Do not edit.
+.TH "NEMO-TOOLS" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+nemo\-tools \- outils de contrôle et de mesure du moteur NemoChonk
+.SH "DESCRIPTION"
+.PP
+Programmes de développement, compilés avec \fBengines/nemochonk\fR. Sauf mention contraire, ils chargent le modèle entier : ne pas les lancer pendant que le serveur tourne. \fIMODELE\fR est le premier fichier GGUF, \fIBROUILLON\fR le fichier \fBmodel.safetensors\fR de DFlash 2, \fIRELEVE\fR un relevé d'usage \fB.nc_eprof\fR.
+.SH "JUSTESSE"
+.TP
+\fBnemo_run\fR \fIMODELE\fR [\fB\-\-chat\fR] [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-draft\fR \fIN\fR] \fITEXTE\fR
+Texte écrit par le modèle de référence, lent, sur le processeur.
+.TP
+\fBnemo_check\fR \fIMODELE\fR [\fB\-\-usage\fR \fIRELEVE\fR] [\fB\-\-exact\fR] [\fB\-\-mtp\fR] [\fB\-\-validation\fR] [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-text\fR \fIFICHIER\fR \fB\-\-from\fR \fIN\fR] [\fB\-\-groups\fR]
+Compare la version rapide à la référence. Utiliser \fB\-\-exact\fR pour une comparaison stricte : sans lui, l'arrondi des entrées crée de petits écarts.
+.TP
+\fBnemo_read\fR \fIMODELE\fR \fIBROUILLON\fR \fITEXTE\fR [\fB\-\-usage\fR \fIRELEVE\fR] [\fB\-\-from\fR \fIN\fR] [\fB\-\-speed\fR \fIA,B\fR] [\fB\-\-group\fR \fIG\fR]
+Compare la lecture par groupes à la lecture par 8 tokens, ou mesure sa vitesse.
+.TP
+\fBnemo_saved\fR \fIMODELE\fR \fIBROUILLON\fR \fITEXTE\fR [\fB\-\-usage\fR \fIRELEVE\fR] [\fB\-\-from\fR \fIN\fR]
+Contrôle la reprise d'un état gardé.
+.TP
+\fBnemo_columns\fR, \fBnemo_block\fR, \fBnemo_block_card\fR
+Contrôlent et mesurent des noyaux du processeur et de la carte. Sans modèle.
+.SH "VITESSE"
+.TP
+\fBnemo_chat\fR \fIMODELE\fR [\fB\-\-dflash\fR \fIBROUILLON\fR] [\fB\-\-usage\fR \fIRELEVE\fR] [\fB\-\-draft\fR \fIN\fR] [\fB\-\-floor\fR \fIP\fR] [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-trace\fR \fIF\fR] [\fB\-\-record\fR \fIF\fR] [\fB\-\-timeline\fR \fIF\fR] [\fB\-\-quiet\fR] \fITEXTE\fR...
+Une réponse par texte, sans hasard, avec les vitesses de lecture et d'écriture. Enregistre aussi les traces dont se servent les autres outils.
+.TP
+\fBnemo_real\fR \fIMODELE\fR \fIBROUILLON\fR \fITEXTE\fR [\fB\-\-length\fR \fIN,N\fR] [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-rounds\fR \fIN\fR] [\fB\-\-talk\fR \fIFICHIER\fR] [\fB\-\-context\fR \fIN\fR] [\fB\-\-threads\fR \fIN\fR] \fB\-\-try\fR \fINOM:CLE=V,CLE=V\fR...
+Vitesse en usage réel, avec tirage. Chaque \fB\-\-try\fR est un réglage ; ils passent à tour de rôle. Au moins un est obligatoire.
+.TP
+\fBnemo_pace\fR \fIMODELE\fR \fIAPPELS\fR [\fB\-\-usage\fR \fIRELEVE\fR] [\fB\-\-dflash\fR \fIBROUILLON\fR] [\fB\-\-screen\fR \fIS\fR] [\fB\-\-rounds\fR \fIN\fR] [\fB\-\-try\fR \fICLE=V\fR]...
+Rejoue les appels enregistrés par \fBnemo_chat \-\-record\fR et compare des réglages.
+.TP
+\fBnemo_drafts\fR \fIMODELE\fR \fIBROUILLON\fR \fITEXTE\fR \fIQUESTIONS\fR \fIREPONSES\fR [\fB\-\-record\fR] [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-effort\fR \fIE\fR] [\fB\-\-floor\fR \fIX\fR] [\fB\-\-passes\fR \fICSV\fR] [\fB\-\-only\fR \fIN\fR]
+Compare des brouillons sur les mêmes réponses. Questions et réponses fournies : \fBengines/nemochonk/src/nemo/bench\fR.
+.TP
+\fBnemo_bench\fR \fBcpu\fR|\fBgpu\fR|\fBpcie\fR|\fBtoken\fR \fIRELEVE\fR [\fB\-\-vram\fR \fIGIB\fR] [\fB\-\-ram\fR \fIGIB\fR] [\fB\-\-passes\fR \fIN\fR] [\fB\-\-threads\fR \fIN\fR]
+Coûts de base, avec des poids au hasard. \fIRELEVE\fR ne sert qu'à \fBtoken\fR.
+.SH "ÉTUDE, SANS MODÈLE CHARGÉ"
+.TP
+\fBnemo_replay\fR \fITRACE\fR \fIRELEVE\fR [\fB\-\-slots\fR \fIN\fR]
+Rejoue les choix d'experts avec plusieurs façons de les placer.
+.TP
+\fBnemo_window\fR \fITRACE\fR \fIRELEVE\fR [\fB\-\-slots\fR \fIN\fR] [\fB\-\-wait\fR \fIUS\fR] [\fB\-\-cold\fR [\fB\-\-learn\fR \fITRACE2\fR]]
+Pèse le coût des copies contre le temps gagné, selon la fenêtre.
+.TP
+\fBnemo_live\fR \fITIMELINE.csv\fR [\fICYCLE\fR]
+Contrôle le JSON de la page Live sur des cycles enregistrés.
+.TP
+\fBnemo_words\fR \fIMODELE\fR \fITEXTE\fR...
+Part des tokens d'un texte couverte par le début du vocabulaire. Lit seulement le vocabulaire.
+.TP
+\fBdraft_gguf\fR \fIENTREE.gguf\fR \fIORIGINAL.safetensors\fR \fISORTIE.safetensors\fR
+Remet en BF16 un DFlash 2 compressé.
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBeng\-bench\fR(1), \fBdeepseek\-tools\fR(1)

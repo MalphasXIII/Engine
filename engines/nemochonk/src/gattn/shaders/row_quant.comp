@@ -1,0 +1,51 @@
+#version 460
+// Rotates the end of each row, rounds it, stores it packed. The rounded values also replace the source.
+#include "attn.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint KIND = 0;
+const uint FP8 = 0, KV = 1, KEY = 2, QUERY = 3;          // F32 512 | 72 words | 17 words | int8 128 + 4 scales
+layout(push_constant, scalar) uniform Push { uint64_t src, dst, rope; uint dst_first, dst_rows, rows_per_rope; } pc;
+void main() {
+    const uint row = gl_WorkGroupID.y, i = gl_SubgroupInvocationID;
+    const uint width = KIND <= KV ? 512 : 128, chunks = KIND <= KV ? 1 : 2;
+    const uint out_row = (pc.dst_first + row) % pc.dst_rows;
+    const vec2 cs = rope_at(pc.rope, row / pc.rows_per_rope);
+    OutF32 src = OutF32(pc.src + uint64_t(row) * width * 4);
+    uint exps = 0;
+    [[unroll]] for (uint n = 0; n < chunks; ++n) {
+        const uint chunk = KIND <= KV ? gl_WorkGroupID.x : n, at = chunk * 64 + i;
+        float x = src.v[at];
+        if (chunk == width / 64 - 1) x = rotate(x, cs);
+        if (KIND == FP8) {
+            const float s = pow2_ceil(max(subgroupClusteredMax(abs(x), 32), 1e-4) * (1.0 / 448.0));
+            x = round_fp8(clamp(x / s, -448.0, 448.0)) * s;
+            src.v[at] = x;
+            if (pc.dst != pc.src) OutF32(pc.dst + uint64_t(out_row) * 2048).v[at] = x;
+        } else if (KIND == KV) {
+            const float s = round_fp8(max(subgroupClusteredMax(abs(x), 16), 6.0 / 512.0) / 6.0);
+            const float r = round_fp4(clamp(x / s, -6.0, 6.0));
+            const uint word = subgroupClusteredOr(fp4_code(r) << (4 * (i % 8)), 8);
+            const uint scales = subgroupOr(i % 16 == 0 ? e4m3_code(s) << (8 * (i / 16)) : 0u);
+            RwU32 d = RwU32(pc.dst + uint64_t(out_row) * KV_WORDS * 4);
+            if (i % 8 == 0) d.v[chunk * 8 + i / 8] = word;
+            if (i == 0) d.v[64 + chunk] = scales;
+            src.v[at] = r * s;
+        } else {
+            const float s = pow2_ceil(max(subgroupClusteredMax(abs(x), 32), 1.0e-37) * (1.0 / 6.0));
+            const float r = round_fp4(clamp(x / s, -6.0, 6.0));
+            if (KIND == KEY) {
+                const uint word = subgroupClusteredOr(fp4_code(r) << (4 * (i % 8)), 8);
+                RwU32 d = RwU32(pc.dst + uint64_t(out_row) * KEY_WORDS * 4);
+                if (i % 8 == 0) d.v[chunk * 8 + i / 8] = word;
+                exps |= subgroupOr(i % 32 == 0 ? (uint(clamp(exponent(s), -126, 127)) & 255u) << (8 * (chunk * 2 + i / 32)) : 0u);
+            } else {
+                const uint word = subgroupClusteredOr((uint(int(2.0 * r)) & 255u) << (8 * (i % 4)), 4);
+                RwU32 d = RwU32(pc.dst + uint64_t(out_row) * IQ_WORDS * 4);
+                if (i % 4 == 0) d.v[chunk * 16 + i / 4] = word;
+                if (i % 32 == 0) d.v[32 + chunk * 2 + i / 32] = floatBitsToUint(s);
+            }
+            src.v[at] = r * s;
+        }
+    }
+    if (KIND == KEY && i == 0) RwU32(pc.dst + uint64_t(out_row) * KEY_WORDS * 4).v[16] = exps;
+}

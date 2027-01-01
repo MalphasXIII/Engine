@@ -1,0 +1,29 @@
+#version 460
+// Workgroup (slot, pos): one row, decoded to F32.
+#include "core.glsl"
+void main() {
+    const uint slot = gl_WorkGroupID.x, pos = gl_WorkGroupID.y, i = gl_SubgroupInvocationID;
+    OutF32 o = OutF32(pc.rows_at + uint64_t(pos * MAX_SLOTS + slot) * 2048);
+    float v[8];
+    [[unroll]] for (uint c = 0; c < 8; ++c) v[c] = 0.0;
+    if (slot < 128) {
+        const uint first = RefU32(pc.ranges).v[2 * pos], count = RefU32(pc.ranges).v[2 * pos + 1];
+        if (slot < count) {
+            RefF32 r = RefF32(pc.ring + uint64_t((first + slot) % pc.ring_rows) * 2048);
+            [[unroll]] for (uint c = 0; c < 8; ++c) v[c] = r.v[c * 64 + i];
+        }
+    } else if (slot < pc.sel_first) {
+        if (slot - 128 < pc.extra_rows) {
+            RefF32 r = RefF32(pc.extra + uint64_t(slot - 128) * 2048);
+            [[unroll]] for (uint c = 0; c < 8; ++c) v[c] = r.v[c * 64 + i];
+        }
+    } else if (slot - pc.sel_first < RefU32(pc.counts).v[pos]) {
+        const uint g = RefU32(pc.ids).v[pos * SEL_STRIDE + slot - pc.sel_first];
+        RefU32 r = RefU32(pc.groups + uint64_t(g) * KV_WORDS * 4);
+        uint a[8], s[8];
+        [[unroll]] for (uint c = 0; c < 8; ++c) { a[c] = r.v[c * 8 + i / 8]; s[c] = r.v[64 + c]; }
+        [[unroll]] for (uint c = 0; c < 8; ++c)
+            v[c] = fp4_value((a[c] >> (4 * (i % 8))) & 15u) * e4m3_value((s[c] >> (8 * (i / 16))) & 255u);
+    }
+    [[unroll]] for (uint c = 0; c < 8; ++c) o.v[c * 64 + i] = v[c];
+}

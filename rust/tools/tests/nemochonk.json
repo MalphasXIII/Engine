@@ -1,0 +1,351 @@
+[
+ {
+  "name": "simple",
+  "messages": [
+   {
+    "role": "user",
+    "content": "Bonjour"
+   }
+  ],
+  "tools": [],
+  "effort": "low",
+  "prompt": "<s>[MODEL_SETTINGS]{\"reasoning_effort\": \"low\"}[/MODEL_SETTINGS][INST]Bonjour[/INST]"
+ },
+ {
+  "name": "system and tools",
+  "messages": [
+   {
+    "role": "system",
+    "content": "Sois bref."
+   },
+   {
+    "role": "user",
+    "content": "Quel temps ?"
+   }
+  ],
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "meteo",
+     "description": "Météo d'une ville : \"où\", <quand>",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "ville": {
+        "type": "string",
+        "enum": [
+         "Paris",
+         "Lyon, a:b"
+        ]
+       },
+       "a": {
+        "type": "number",
+        "minimum": 0.5
+       }
+      },
+      "required": [
+       "ville"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "heure"
+    }
+   }
+  ],
+  "effort": "high",
+  "prompt": "<s>[SYSTEM_PROMPT]Sois bref.[/SYSTEM_PROMPT][AVAILABLE_TOOLS][{\"type\": \"function\", \"function\": {\"name\": \"meteo\", \"description\": \"Météo d'une ville : \\\"où\\\", <quand>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"ville\": {\"type\": \"string\", \"enum\": [\"Paris\", \"Lyon, a:b\"]}, \"a\": {\"type\": \"number\", \"minimum\": 0.5}}, \"required\": [\"ville\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"heure\", \"description\": \"\", \"parameters\": {}}}][/AVAILABLE_TOOLS][MODEL_SETTINGS]{\"reasoning_effort\": \"high\"}[/MODEL_SETTINGS][INST]Quel temps ?[/INST]"
+ },
+ {
+  "name": "whole exchange",
+  "messages": [
+   {
+    "role": "system",
+    "content": "Aide."
+   },
+   {
+    "role": "user",
+    "content": "Temps et heure ?"
+   },
+   {
+    "role": "assistant",
+    "content": "Je regarde.",
+    "reasoning_content": "Deux outils.",
+    "tool_calls": [
+     {
+      "id": "a",
+      "type": "function",
+      "function": {
+       "name": "meteo",
+       "arguments": "{\"ville\":\"Paris\"}"
+      }
+     },
+     {
+      "id": "b",
+      "type": "function",
+      "function": {
+       "name": "heure",
+       "arguments": "{}"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "content": "10:00",
+    "tool_call_id": "b"
+   },
+   {
+    "role": "tool",
+    "content": "Pluie\n12 °C",
+    "tool_call_id": "a"
+   },
+   {
+    "role": "assistant",
+    "content": "Il pleut."
+   },
+   {
+    "role": "user",
+    "content": "Merci"
+   }
+  ],
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "meteo",
+     "description": "Météo d'une ville : \"où\", <quand>",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "ville": {
+        "type": "string",
+        "enum": [
+         "Paris",
+         "Lyon, a:b"
+        ]
+       },
+       "a": {
+        "type": "number",
+        "minimum": 0.5
+       }
+      },
+      "required": [
+       "ville"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "heure"
+    }
+   }
+  ],
+  "effort": "max",
+  "prompt": "<s>[SYSTEM_PROMPT]Aide.[/SYSTEM_PROMPT][AVAILABLE_TOOLS][{\"type\": \"function\", \"function\": {\"name\": \"meteo\", \"description\": \"Météo d'une ville : \\\"où\\\", <quand>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"ville\": {\"type\": \"string\", \"enum\": [\"Paris\", \"Lyon, a:b\"]}, \"a\": {\"type\": \"number\", \"minimum\": 0.5}}, \"required\": [\"ville\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"heure\", \"description\": \"\", \"parameters\": {}}}][/AVAILABLE_TOOLS][MODEL_SETTINGS]{\"reasoning_effort\": \"max\"}[/MODEL_SETTINGS][INST]Temps et heure ?[/INST][THINK]Deux outils.[/THINK]Je regarde.[TOOL_CALLS]meteo[ARGS]{\"ville\":\"Paris\"}[TOOL_CALLS]heure[ARGS]{}</s>[TOOL_RESULTS]Pluie\n12 °C[/TOOL_RESULTS][TOOL_RESULTS]10:00[/TOOL_RESULTS]Il pleut.</s>[INST]Merci[/INST]"
+ },
+ {
+  "name": "call without text",
+  "messages": [
+   {
+    "role": "user",
+    "content": "x"
+   },
+   {
+    "role": "assistant",
+    "content": null,
+    "tool_calls": [
+     {
+      "id": "a",
+      "type": "function",
+      "function": {
+       "name": "heure",
+       "arguments": ""
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "content": "",
+    "tool_call_id": "a"
+   }
+  ],
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "meteo",
+     "description": "Météo d'une ville : \"où\", <quand>",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "ville": {
+        "type": "string",
+        "enum": [
+         "Paris",
+         "Lyon, a:b"
+        ]
+       },
+       "a": {
+        "type": "number",
+        "minimum": 0.5
+       }
+      },
+      "required": [
+       "ville"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "heure"
+    }
+   }
+  ],
+  "effort": "high",
+  "prompt": "<s>[AVAILABLE_TOOLS][{\"type\": \"function\", \"function\": {\"name\": \"meteo\", \"description\": \"Météo d'une ville : \\\"où\\\", <quand>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"ville\": {\"type\": \"string\", \"enum\": [\"Paris\", \"Lyon, a:b\"]}, \"a\": {\"type\": \"number\", \"minimum\": 0.5}}, \"required\": [\"ville\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"heure\", \"description\": \"\", \"parameters\": {}}}][/AVAILABLE_TOOLS][MODEL_SETTINGS]{\"reasoning_effort\": \"high\"}[/MODEL_SETTINGS][INST]x[/INST][TOOL_CALLS]heure[ARGS]{}</s>[TOOL_RESULTS][/TOOL_RESULTS]"
+ },
+ {
+  "name": "unknown result last",
+  "messages": [
+   {
+    "role": "user",
+    "content": "x"
+   },
+   {
+    "role": "assistant",
+    "content": "",
+    "tool_calls": [
+     {
+      "id": "a",
+      "type": "function",
+      "function": {
+       "name": "heure",
+       "arguments": "{}"
+      }
+     }
+    ]
+   },
+   {
+    "role": "tool",
+    "content": "perdu",
+    "tool_call_id": "z"
+   },
+   {
+    "role": "tool",
+    "content": "trouvé",
+    "tool_call_id": "a"
+   }
+  ],
+  "tools": [
+   {
+    "type": "function",
+    "function": {
+     "name": "meteo",
+     "description": "Météo d'une ville : \"où\", <quand>",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "ville": {
+        "type": "string",
+        "enum": [
+         "Paris",
+         "Lyon, a:b"
+        ]
+       },
+       "a": {
+        "type": "number",
+        "minimum": 0.5
+       }
+      },
+      "required": [
+       "ville"
+      ]
+     }
+    }
+   },
+   {
+    "type": "function",
+    "function": {
+     "name": "heure"
+    }
+   }
+  ],
+  "effort": "high",
+  "prompt": "<s>[AVAILABLE_TOOLS][{\"type\": \"function\", \"function\": {\"name\": \"meteo\", \"description\": \"Météo d'une ville : \\\"où\\\", <quand>\", \"parameters\": {\"type\": \"object\", \"properties\": {\"ville\": {\"type\": \"string\", \"enum\": [\"Paris\", \"Lyon, a:b\"]}, \"a\": {\"type\": \"number\", \"minimum\": 0.5}}, \"required\": [\"ville\"]}}}, {\"type\": \"function\", \"function\": {\"name\": \"heure\", \"description\": \"\", \"parameters\": {}}}][/AVAILABLE_TOOLS][MODEL_SETTINGS]{\"reasoning_effort\": \"high\"}[/MODEL_SETTINGS][INST]x[/INST][TOOL_CALLS]heure[ARGS]{}</s>[TOOL_RESULTS]trouvé[/TOOL_RESULTS][TOOL_RESULTS]perdu[/TOOL_RESULTS]"
+ },
+ {
+  "name": "neighbours",
+  "messages": [
+   {
+    "role": "system",
+    "content": "Un."
+   },
+   {
+    "role": "system",
+    "content": "Deux."
+   },
+   {
+    "role": "user",
+    "content": "a"
+   },
+   {
+    "role": "user",
+    "content": ""
+   },
+   {
+    "role": "user",
+    "content": "b"
+   },
+   {
+    "role": "assistant",
+    "content": "c"
+   },
+   {
+    "role": "assistant",
+    "content": "d",
+    "reasoning_content": "r"
+   },
+   {
+    "role": "assistant",
+    "content": "e"
+   },
+   {
+    "role": "user",
+    "content": "f"
+   }
+  ],
+  "tools": [],
+  "effort": "high",
+  "prompt": "<s>[SYSTEM_PROMPT]Un.[/SYSTEM_PROMPT][SYSTEM_PROMPT]Deux.[/SYSTEM_PROMPT][MODEL_SETTINGS]{\"reasoning_effort\": \"high\"}[/MODEL_SETTINGS][INST]a\n\nb[/INST]c[THINK]r[/THINK]d\n\ne</s>[INST]f[/INST]"
+ },
+ {
+  "name": "late system",
+  "messages": [
+   {
+    "role": "user",
+    "content": "a"
+   },
+   {
+    "role": "system",
+    "content": "Change."
+   },
+   {
+    "role": "user",
+    "content": "b"
+   }
+  ],
+  "tools": [],
+  "effort": "low",
+  "prompt": "<s>[MODEL_SETTINGS]{\"reasoning_effort\": \"low\"}[/MODEL_SETTINGS][INST]a[/INST][SYSTEM_PROMPT]Change.[/SYSTEM_PROMPT][INST]b[/INST]"
+ }
+]

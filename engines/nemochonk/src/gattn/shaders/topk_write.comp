@@ -1,0 +1,20 @@
+#version 460
+#include "topk.glsl"
+void main() {
+    const uint p = gl_WorkGroupID.y, x = gl_WorkGroupID.x;
+    const uint limit = RefU32(pc.state + p * STATE * 4).v[256], quota = RefU32(pc.state + p * STATE * 4).v[257];
+    RefU32 start = RefU32(pc.chunks + (p * (pc.stride / CHUNK + 1) + x) * 8);
+    uvec2 sum = uvec2(start.v[0], start.v[1]);
+    for (uint j = 0; j < PER_LANE; ++j) {
+        const uint i = x * CHUNK + j * 64 + gl_SubgroupInvocationID;
+        const uint key = i < pc.n ? RefU32(pc.keys).v[p * pc.stride + i] : 0;
+        const uvec2 c = uvec2(key > limit, key != 0 && key == limit);
+        const uvec2 e = sum + subgroupExclusiveAdd(c);
+        sum += subgroupAdd(c);
+        if (c.x != 0 || (c.y != 0 && e.y < quota)) {
+            uint id = i;
+            if (pc.blocks != 0) id = RefU32(pc.blocks).v[p * CAND_STRIDE + i / pc.block_size] * pc.block_size + i % pc.block_size;
+            RwU32(pc.ids).v[p * pc.id_stride + e.x + min(e.y, quota)] = id;
+        }
+    }
+}

@@ -1,0 +1,88 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/kroll-engine.1.md by tools/man/md2man.py. Do not edit.
+.TH "KROLL-ENGINE" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+kroll\-engine \- serveur d'inférence local de Kroll Engine
+.SH "SYNOPSIS"
+.PP
+.RS 4
+.EX
+kroll\-engine init \-\-model FICHIER [\-\-config FICHIER]
+kroll\-engine check [\-\-config FICHIER]
+kroll\-engine serve [\-\-config FICHIER]
+kroll\-engine run [\-\-config FICHIER] [\-\-mode MODE] [\-\-max\-tokens N] [\-\-temperature X] [\-\-seed N]
+.EE
+.RE
+.SH "DESCRIPTION"
+.PP
+Programme principal. Il lit la configuration, charge la DLL d'un moteur, puis répond en HTTP ou écrit une seule réponse dans la console. Il ne fait aucun calcul lui-même.
+.PP
+Une seule instance peut utiliser un fichier de configuration donné. Une seule réponse est écrite à la fois.
+.SH "COMMANDES"
+.TP
+\fBinit\fR
+Crée un fichier de configuration de version 1 pour le modèle donné. Refuse de remplacer un fichier existant.
+.TP
+\fBcheck\fR
+Lit la configuration et s'arrête. En version 1, vérifie aussi les fichiers du modèle et la DLL.
+.TP
+\fBserve\fR
+Charge le modèle et ouvre le serveur HTTP. Voir \fBkroll\-http\fR(7). Ctrl+C l'arrête proprement ; un deuxième Ctrl+C l'arrête tout de suite.
+.TP
+\fBrun\fR
+Lit une question sur l'entrée standard, écrit la réponse sur la sortie standard. La réflexion du modèle, puis les mesures en JSON, vont sur la sortie d'erreur.
+.SH "OPTIONS"
+.TP
+\fB\-\-config\fR \fIFICHIER\fR
+Configuration à utiliser. Par défaut : \fBconfig\eengine.json\fR à côté du programme. Voir \fBengine.json\fR(5).
+.TP
+\fB\-\-model\fR \fIFICHIER\fR
+Avec \fBinit\fR seulement : premier fichier GGUF du modèle.
+.TP
+\fB\-\-mode\fR \fIMODE\fR
+Avec \fBrun\fR seulement : \fBexact\fR, \fBperformance\fR ou \fBapprox\fR. NemoChonk n'a que \fBexact\fR.
+.TP
+\fB\-\-max\-tokens\fR \fIN\fR
+Avec \fBrun\fR seulement : longueur maximale de la réponse, au moins 1.
+.TP
+\fB\-\-temperature\fR \fIX\fR
+Avec \fBrun\fR seulement : de 0 à 2. Par défaut : 1.
+.TP
+\fB\-\-seed\fR \fIN\fR
+Avec \fBrun\fR seulement : graine du tirage.
+.SH "ENVIRONNEMENT"
+.TP
+\fBENG_API_KEY\fR
+Clé demandée aux clients, dans l'en-tête \fBAuthorization: Bearer\fR. Obligatoire si \fBlisten\fR n'est pas une adresse locale.
+.TP
+\fBENG_LAYER_LOG\fR, \fBENG_RAM_SKIP\fR, \fBENG_WAVES\fR, \fBENG_VERBOSE\fR
+Essais et diagnostics du moteur DeepSeek : journal par couche dans le fichier donné, part des experts légers de la RAM sautée en mode rapide, limite du découpage des matrices, messages détaillés.
+.TP
+\fBNEMO_BY_8\fR, \fBNEMO_CARRIERS\fR, \fBNEMO_COPY\fR, \fBNEMO_BOTH\fR, \fBNEMO_DRAFT_EXACT\fR, \fBROWS\fR
+Essais du moteur NemoChonk. Ne pas définir en usage normal.
+.SH "CODE DE SORTIE"
+.TP
+\fB0\fR
+Tout s'est bien passé.
+.TP
+\fB1\fR
+Erreur : configuration, fichier, DLL ou génération. Le message est sur la sortie d'erreur.
+.TP
+\fB2\fR
+Une autre instance utilise déjà cette configuration.
+.TP
+\fB130\fR
+Arrêt demandé par Ctrl+C.
+.SH "EXEMPLES"
+.PP
+.RS 4
+.EX
+kroll\-engine init \-\-model C:\eModels\eNemoChonk\emodele\-00001\-of\-00002.gguf
+kroll\-engine check
+kroll\-engine serve
+echo Bonjour | kroll\-engine run \-\-max\-tokens 200
+.EE
+.RE
+.SH "VOIR AUSSI"
+.PP
+\fBengine.json\fR(5), \fBkroll\-http\fR(7), \fBkroll\-launch\fR(1), \fBeng\-ui\fR(1), \fBeng_core\fR(3)

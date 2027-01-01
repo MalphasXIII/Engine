@@ -1,0 +1,126 @@
+#version 460
+// Y = X W^T for many positions, with the cooperative matrices of the card: 64 rows of W by P positions for each workgroup.
+// W is decoded to F16 once for the P positions; products are exact in F32.
+#include "common.glsl"
+#extension GL_KHR_cooperative_matrix : require
+#extension GL_KHR_memory_scope_semantics : require
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint TYPE = 8;
+layout(constant_id = 1) const uint P = 32;                 // 16, 32 or 64
+layout(constant_id = 2) const uint OUT = 0;                // what is written: 0 F32, 1 F16 after the activation of the experts, 2 F16 times a weight
+const uint T_F32 = 0, T_Q8_0 = 8, T_MXFP4 = 39, T_COLUMNS = 103;
+layout(push_constant, scalar) uniform Push {
+    uint64_t w, x, y, use;                                  // use: [npos] of {position of x, weight}; 0: x in order, weight 1
+    uint rows, cols, row_bytes, npos;
+    float up;                                               // decoded weights are multiplied by this, results divided
+} pc;
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutU32 { uint v[]; };
+struct Use { uint pos; float weight; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer RefUse { Use v[]; };
+
+shared float16_t s_w[64 * 64];                             // [row][column]
+shared float16_t s_x[64 * P];                              // [position][column]
+shared float s_y[64 * P];                                  // [position][row]
+#define Half coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseA>
+#define HalfB coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseB>
+#define Full coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator>
+
+float mxfp4(uint c) { const float v = 0.5 * float((0xC8643210u >> (4 * (c & 7u))) & 15u); return (c & 8u) != 0 ? -v : v; }
+
+void decode(uint row, uint col, uint i) {                  // 64 columns of row `row`, line i of s_w
+    RefU32 w = RefU32(pc.w);
+    if (TYPE == T_F32) {
+        const uint at = (row * pc.row_bytes >> 2) + col;
+        [[unroll]] for (uint c = 0; c < 64; ++c) s_w[i * 64 + c] = float16_t(uintBitsToFloat(w.v[at + c]) * pc.up);
+    } else if (TYPE == T_Q8_0) {
+        const uint at = row * pc.row_bytes + col / 32 * 34;
+        const bool odd = (at & 2u) != 0;                    // the two blocks: 68 bytes
+        uint r[18];
+        [[unroll]] for (uint k = 0; k < 18; ++k) r[k] = w.v[(at >> 2) + k];
+        [[unroll]] for (uint b = 0; b < 2; ++b) {
+            const uint o = 34 * b + (odd ? 2 : 0);
+            const vec2 h = unpackHalf2x16(r[o / 4]);
+            const float d = ((o & 2u) != 0 ? h.y : h.x) * pc.up;
+            [[unroll]] for (uint k = 0; k < 8; ++k) {
+                const uint q = o + 2 + 4 * k;
+                const uint v = (q & 2u) != 0 ? (r[q / 4] >> 16) | (r[q / 4 + 1] << 16) : r[q / 4];
+                [[unroll]] for (uint j = 0; j < 4; ++j) s_w[i * 64 + 32 * b + 4 * k + j] = float16_t(d * float(bitfieldExtract(int(v), int(8 * j), 8)));
+            }
+        }
+    } else if (TYPE == T_MXFP4) {
+        const uint at = row * pc.row_bytes + col / 32 * 17;
+        [[unroll]] for (uint b = 0; b < 2; ++b) {
+            const uint o = at + 17 * b, s = 8 * (o & 3u);
+            uint r[5], q[4];
+            [[unroll]] for (uint k = 0; k < 5; ++k) r[k] = w.v[(o >> 2) + k];
+            const float d = uintBitsToFloat(((r[0] >> s) & 255u) << 23) * pc.up;
+            [[unroll]] for (uint k = 0; k < 4; ++k) q[k] = s == 24 ? r[k + 1] : (r[k] >> (s + 8)) | (r[k + 1] << (24 - s));
+            [[unroll]] for (uint k = 0; k < 16; ++k) {
+                const uint v = q[k / 4] >> (8 * (k % 4));
+                s_w[i * 64 + 32 * b + k] = float16_t(d * mxfp4(v)), s_w[i * 64 + 32 * b + 16 + k] = float16_t(d * mxfp4(v >> 4));
+            }
+        }
+    }
+}
+// The second matrix of the experts as in columns.h: invocation = column.
+void decode_column(uint group, uint col, uint i) {
+    RefU32 w = RefU32(pc.w);
+    const uint at = ((col + i) / 32 * 768 * 17) >> 2;
+    uint e[16];
+    [[unroll]] for (uint k = 0; k < 16; ++k) e[k] = w.v[at + group * 16 + k];
+    const uint from = at + 192 + ((col + i) % 32) * 96 + group * 8;
+    [[unroll]] for (uint k = 0; k < 8; ++k) {
+        const uint v = w.v[from + k];
+        [[unroll]] for (uint j = 0; j < 4; ++j) {
+            const uint b = 4 * k + j;                       // rows b and b + 32
+            const uint p0 = b % 8 + b / 16 * 8 + (b / 8 % 2) * 32, p1 = p0 + 16;   // where their exponents are
+            s_w[b * 64 + i] = float16_t(uintBitsToFloat(((e[p0 / 4] >> (8 * (p0 % 4))) & 255u) << 23) * pc.up * mxfp4(v >> (8 * j)));
+            s_w[(b + 32) * 64 + i] = float16_t(uintBitsToFloat(((e[p1 / 4] >> (8 * (p1 % 4))) & 255u) << 23) * pc.up * mxfp4(v >> (8 * j + 4)));
+        }
+    }
+}
+
+void main() {
+    const uint i = gl_LocalInvocationIndex, row = gl_WorkGroupID.x * 64, first = gl_WorkGroupID.y * P;
+    Full acc[4][P / 16];
+    [[unroll]] for (uint r = 0; r < 4; ++r) [[unroll]] for (uint p = 0; p < P / 16; ++p) acc[r][p] = Full(0.0);
+    uint from = first + i;                                  // where the vector of this invocation is
+    if (i < P && pc.use != 0 && first + i < pc.npos) from = RefUse(pc.use).v[first + i].pos;
+    [[dont_unroll]] for (uint col = 0; col < pc.cols; col += 64) {
+        if (TYPE == T_COLUMNS) decode_column(gl_WorkGroupID.x, col, i);
+        else decode(row + i, col, i);
+        if (i < P) {
+            if (first + i < pc.npos) {
+                RefU32 x = RefU32(pc.x);
+                [[unroll]] for (uint c = 0; c < 32; ++c) {
+                    const f16vec2 v = unpackFloat2x16(x.v[(from * pc.cols + col) / 2 + c]);
+                    s_x[i * 64 + 2 * c] = v.x, s_x[i * 64 + 2 * c + 1] = v.y;
+                }
+            } else [[unroll]] for (uint c = 0; c < 64; ++c) s_x[i * 64 + c] = float16_t(0);
+        }
+        barrier();
+        [[unroll]] for (uint k = 0; k < 4; ++k) {
+            HalfB b[P / 16];
+            [[unroll]] for (uint p = 0; p < P / 16; ++p) coopMatLoad(b[p], s_x, p * 16 * 64 + 16 * k, 64, gl_CooperativeMatrixLayoutColumnMajor);
+            [[unroll]] for (uint r = 0; r < 4; ++r) {
+                Half a;
+                coopMatLoad(a, s_w, r * 16 * 64 + 16 * k, 64, gl_CooperativeMatrixLayoutRowMajor);
+                [[unroll]] for (uint p = 0; p < P / 16; ++p) acc[r][p] = coopMatMulAdd(a, b[p], acc[r][p]);
+            }
+        }
+        barrier();
+    }
+    [[unroll]] for (uint r = 0; r < 4; ++r) [[unroll]] for (uint p = 0; p < P / 16; ++p) coopMatStore(acc[r][p], s_y, p * 16 * 64 + 16 * r, 64, gl_CooperativeMatrixLayoutColumnMajor);
+    barrier();
+    const float down = 1.0 / pc.up;
+    if (OUT == 0) {
+        [[unroll]] for (uint p = 0; p < P; ++p) if (first + p < pc.npos) OutF32(pc.y).v[(first + p) * pc.rows + row + i] = s_y[p * 64 + i] * down;
+    } else if ((i & 1u) == 0) {
+        [[unroll]] for (uint p = 0; p < P; ++p) if (first + p < pc.npos) {
+            vec2 v = vec2(s_y[p * 64 + i], s_y[p * 64 + i + 1]) * down;
+            if (OUT == 1) v = 16.0 * tanh(max(v, 0.0) / 16.0), v *= v;
+            else if (pc.use != 0) v *= RefUse(pc.use).v[first + p].weight;
+            OutU32(pc.y).v[((first + p) * pc.rows + row + i) / 2] = packFloat2x16(f16vec2(v));
+        }
+    }
+}

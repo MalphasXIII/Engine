@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use Kroll Engine, its code or its measurements, please cite it as below."
+type: software
+title: "Kroll Engine: inference of large mixture-of-experts models on one PC, with a Xeon and Vulkan"
+authors:
+  - family-names: Biesse
+    given-names: G.
+    alias: MalphasXIII
+repository-code: "https://github.com/MalphasXIII/Engine"
+license: MIT
+date-released: 2027-01-01
+keywords:
+  - LLM inference
+  - mixture of experts
+  - Vulkan
+  - AVX-512
+  - speculative decoding
+  - expert offloading
+references:
+  - type: unpublished
+    title: "CASPEeR: Calibrated Adaptive Screening with Per-token Error Estimation and Rescoring"
+    authors:
+      - family-names: Biesse
+        given-names: G.
+    year: 2026
+    url: "https://github.com/MalphasXIII/CASPEeR"
+    notes: "Method used for the output matrix of the NemoChonk engine"

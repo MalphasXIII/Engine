@@ -1,0 +1,19 @@
+#version 460
+// out[pos][i] = (add ? out[pos][i] : 0) + sum over terms of weight * src[i], in list order.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+struct Term { uint64_t src; float weight; uint pad; };
+layout(buffer_reference, scalar, buffer_reference_align = 8) readonly buffer RefTerm { Term v[]; };
+layout(push_constant, scalar) uniform Push { uint64_t terms, ranges, dst; uint n, add; } pc;
+void main() {
+    const uint i = gl_GlobalInvocationID.x, pos = gl_WorkGroupID.y;
+    if (i >= pc.n) return;
+    const uint first = RefU32(pc.ranges).v[pos], last = RefU32(pc.ranges).v[pos + 1];
+    OutF32 dst = OutF32(pc.dst);
+    float s = pc.add != 0 ? dst.v[pos * pc.n + i] : 0.0;
+    for (uint t = first; t < last; ++t) {
+        const Term term = RefTerm(pc.terms).v[t];
+        s += term.weight * RefF32(term.src).v[i];
+    }
+    dst.v[pos * pc.n + i] = s;
+}

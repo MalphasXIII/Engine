@@ -1,0 +1,25 @@
+#version 460
+// One head of 128 per workgroup: RMS norm with a scale, rotation by the position, then either floats packed
+// in order or half floats in a ring of positions. theta 0: no rotation.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t x, scale, o; uint heads, first, ring; float eps, theta; } pc;
+void main() {
+    const uint me = gl_SubgroupInvocationID, group = gl_WorkGroupID.x, row = group / pc.heads, head = group % pc.heads;
+    RefF32 x = RefF32(pc.x + uint64_t(group) * 512);
+    vec2 v = vec2(x.v[me], x.v[me + 64]);
+    v *= vec2(RefF32(pc.scale).v[me], RefF32(pc.scale).v[me + 64]) / sqrt(subgroupAdd(dot(v, v)) / 128.0 + pc.eps);
+    const float angle = pc.theta > 0.0 ? float(pc.first + row) * exp(-log(max(pc.theta, 1.0)) * float(me) / 64.0) : 0.0, c = cos(angle), s = sin(angle);
+    v = vec2(v.x * c - v.y * s, v.x * s + v.y * c);
+    if (pc.ring == 0) {
+        OutF32 o = OutF32(pc.o + uint64_t(group) * 512);
+        o.v[me] = v.x, o.v[me + 64] = v.y;
+        return;
+    }
+    // Pairs of halves: neighbours are gathered by the even invocation.
+    const vec2 a = subgroupClusteredAdd((me & 1u) == 0 ? vec2(v.x, 0.0) : vec2(0.0, v.x), 2);
+    const vec2 b = subgroupClusteredAdd((me & 1u) == 0 ? vec2(v.y, 0.0) : vec2(0.0, v.y), 2);
+    if ((me & 1u) != 0) return;
+    OutU32 o = OutU32(pc.o + uint64_t(((pc.first + row) % pc.ring) * pc.heads + head) * 256);
+    o.v[me / 2] = packHalf2x16(a), o.v[32 + me / 2] = packHalf2x16(b);
+}

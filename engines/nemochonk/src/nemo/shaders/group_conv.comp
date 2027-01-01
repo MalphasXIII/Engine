@@ -1,0 +1,17 @@
+#version 460
+// y[r] = k0 x[r] + k1 x[r - 1] + ..., TAPS terms; coefficients: a base per channel plus a correction per group of 16 channels.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint TAPS = 2;
+layout(push_constant, scalar) uniform Push { uint64_t x, base, extra, o, before; uint side; } pc;
+void main() {
+    const uint c = gl_GlobalInvocationID.x, r = gl_WorkGroupID.y;      // vec4 of channels
+    const uint b = pc.side * TAPS * 768 + c, e = (r * 2 + pc.side) * TAPS * 192 + c / 4;
+    vec4 y = (RefV4(pc.base).v[b] + RefF32(pc.extra).v[e]) * RefV4(pc.x).v[r * 768 + c];
+    if (r > 0 || pc.before != 0) {                                      // before: the row that precedes the first, 0 = none
+        const vec4 last = r > 0 ? RefV4(pc.x).v[(r - 1) * 768 + c] : RefV4(pc.before).v[c];
+        y += (RefV4(pc.base).v[b + 768] + RefF32(pc.extra).v[e + 192]) * last;
+    }
+    for (uint t = 2; t < TAPS && t <= r; ++t) y += (RefV4(pc.base).v[b + t * 768] + RefF32(pc.extra).v[e + t * 192]) * RefV4(pc.x).v[(r - t) * 768 + c];
+    OutV4(pc.o).v[r * 768 + c] = y;
+}

@@ -1,0 +1,46 @@
+#version 460
+// Element-wise steps, one operation per pipeline (OP).
+#include "common.glsl"
+#include "math.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint OP = 0;
+const uint INIT = 0, COLLAPSE = 1, FIRST = 2, MEAN = 3, EXPAND = 4, SWIGLU = 5, ADD = 6;
+layout(push_constant, scalar) uniform Push {
+    uint64_t a, b, c, d, o;
+    uint count, dim, hc;      // count: elements of the dispatch
+    float limit;
+} pc;
+#define F(p) RefF32(p).v
+void main() {
+    const uint i = gl_GlobalInvocationID.x;
+    if (i >= pc.count) return;
+    OutF32 o = OutF32(pc.o);
+    if (OP == INIT) {                                    // a [npos][dim] -> o [npos][hc][dim]
+        const uint row = i / pc.dim;
+        o.v[i] = F(pc.a)[row / pc.hc * pc.dim + i % pc.dim];
+    } else if (OP == COLLAPSE || OP == FIRST || OP == MEAN) {   // a stream, b pre
+        const uint pos = i / pc.dim, base = pos * pc.hc * pc.dim + i % pc.dim;
+        if (OP == FIRST) { o.v[i] = F(pc.a)[base]; return; }
+        float s = 0.0;
+        for (uint j = 0; j < pc.hc; ++j)
+            s += (OP == MEAN ? 1.0 / float(pc.hc) : F(pc.b)[pos * pc.hc + j]) * F(pc.a)[base + j * pc.dim];
+        o.v[i] = s;
+    } else if (OP == EXPAND) {                           // o stream, a y, b post, c comb, d more to add to y
+        const uint pos = i / pc.dim, d = i % pc.dim, base = pos * pc.hc * pc.dim + d;
+        float y = F(pc.a)[i];
+        if (pc.d != 0) y += F(pc.d)[i];
+        float x[8], n[8];
+        for (uint j = 0; j < pc.hc; ++j) x[j] = o.v[base + j * pc.dim];
+        for (uint k = 0; k < pc.hc; ++k) {
+            n[k] = F(pc.b)[pos * pc.hc + k] * y;
+            for (uint j = 0; j < pc.hc; ++j) n[k] += F(pc.c)[(pos * pc.hc + j) * pc.hc + k] * x[j];
+        }
+        for (uint k = 0; k < pc.hc; ++k) o.v[base + k * pc.dim] = n[k];
+    } else if (OP == SWIGLU) {                           // a gate, b up
+        float g = F(pc.a)[i], u = F(pc.b)[i];
+        if (pc.limit > 0.0) { g = min(g, pc.limit); u = clamp(u, -pc.limit, pc.limit); }
+        o.v[i] = g * sigmoid(g) * u;
+    } else {
+        o.v[i] += F(pc.a)[i];
+    }
+}

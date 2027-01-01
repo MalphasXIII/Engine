@@ -1,2 +1,6 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Shell scripts and manual pages need Unix line endings everywhere
+*.sh text eol=lf
+man/** text eol=lf

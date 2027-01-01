@@ -1,0 +1,39 @@
+#version 460
+// Workgroup (tile, pos): the transposed copy of 64 rows, one row per lane.
+#include "core.glsl"
+void main() {
+    const uint tile = gl_WorkGroupID.x, pos = gl_WorkGroupID.y, i = gl_SubgroupInvocationID, slot = tile * 64 + i;
+    OutF32 o = OutF32(pc.rows_at + ROWS_BYTES + uint64_t(pos * (MAX_SLOTS / 64) + tile) * 131072);
+    if (slot < pc.sel_first) {
+        bool valid;
+        RefV4 r;
+        if (slot < 128) {
+            const uint first = RefU32(pc.ranges).v[2 * pos];
+            valid = slot < RefU32(pc.ranges).v[2 * pos + 1];
+            r = RefV4(pc.ring + uint64_t((first + slot) % pc.ring_rows) * 2048);
+        } else {
+            valid = slot - 128 < pc.extra_rows;
+            r = RefV4(pc.extra + uint64_t(valid ? slot - 128 : 0) * 2048);
+        }
+        for (uint d = 0; d < 128; d += 8) {
+            vec4 v[8];
+            [[unroll]] for (uint u = 0; u < 8; ++u) v[u] = valid ? r.v[d + u] : vec4(0.0);
+            [[unroll]] for (uint u = 0; u < 32; ++u) o.v[(d * 4 + u) * 64 + i] = v[u / 4][u % 4];
+        }
+        return;
+    }
+    const bool valid = slot - pc.sel_first < RefU32(pc.counts).v[pos];
+    const uint g = valid ? RefU32(pc.ids).v[pos * SEL_STRIDE + slot - pc.sel_first] : 0;
+    RefU32 r = RefU32(pc.groups + uint64_t(g) * KV_WORDS * 4);
+    uint scales[8];
+    [[unroll]] for (uint c = 0; c < 8; ++c) scales[c] = r.v[64 + c];
+    for (uint c = 0; c < 8; ++c) {                       // 64 elements at a time
+        uint a[8];
+        [[unroll]] for (uint u = 0; u < 8; ++u) a[u] = r.v[c * 8 + u];
+        const uint sc = scales[c];
+        [[unroll]] for (uint u = 0; u < 8; ++u) {
+            const float s = valid ? e4m3_value((sc >> (8 * (u / 2))) & 255u) : 0.0;
+            [[unroll]] for (uint e = 0; e < 8; ++e) o.v[(c * 64 + u * 8 + e) * 64 + i] = fp4_value((a[u] >> (4 * e)) & 15u) * s;
+        }
+    }
+}

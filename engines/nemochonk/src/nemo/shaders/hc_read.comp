@@ -1,0 +1,18 @@
+#version 460
+// out[pos] = scale * RMS-normalised sum of the three streams. 3072 wide: 12 vec4 per invocation.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t stream, scale, o; float w0, w1, w2, eps; } pc;
+void main() {
+    const uint me = gl_SubgroupInvocationID, pos = gl_WorkGroupID.x, at = pos * 3 * 768 + me;
+    RefV4 s = RefV4(pc.stream);
+    vec4 x[12];
+    [[unroll]] for (uint i = 0; i < 12; ++i) x[i] = pc.w0 * s.v[at + i * 64];
+    [[unroll]] for (uint i = 0; i < 12; ++i) x[i] += pc.w1 * s.v[at + 768 + i * 64];
+    [[unroll]] for (uint i = 0; i < 12; ++i) x[i] += pc.w2 * s.v[at + 1536 + i * 64];
+    float sum = 0.0;
+    [[unroll]] for (uint i = 0; i < 12; ++i) sum += dot(x[i], x[i]);
+    const float k = 1.0 / sqrt(subgroupAdd(sum) / 3072.0 + pc.eps);
+    [[unroll]] for (uint i = 0; i < 12; ++i) x[i] *= k * RefV4(pc.scale).v[me + i * 64];
+    [[unroll]] for (uint i = 0; i < 12; ++i) OutV4(pc.o).v[pos * 768 + me + i * 64] = x[i];
+}

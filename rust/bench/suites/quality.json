@@ -1,0 +1,848 @@
+{
+  "version": 1,
+  "name": "quality",
+  "warmup": 0,
+  "repeat": 1,
+  "cases": [
+    {
+      "id": "calcul-01",
+      "kind": "quality",
+      "prompt": "Calcule 17 × 9 - 11. Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 142
+      },
+      "note": "17 × 9 = 153, puis 153 - 11 = 142."
+    },
+    {
+      "id": "calcul-02",
+      "kind": "quality",
+      "prompt": "Divise 315 par 7. Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 45
+      },
+      "note": "7 × 45 = 315."
+    },
+    {
+      "id": "calcul-03",
+      "kind": "quality",
+      "prompt": "Convertis 2 heures 17 minutes en minutes. Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 137
+      },
+      "note": "2 heures valent 120 minutes, auxquelles on ajoute 17."
+    },
+    {
+      "id": "calcul-04",
+      "kind": "quality",
+      "prompt": "Quelle est la moyenne de 6, 9, 12 et 13 ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 10
+      },
+      "note": "La somme vaut 40 pour quatre valeurs."
+    },
+    {
+      "id": "calcul-05",
+      "kind": "quality",
+      "prompt": "Calcule 15 % de 240. Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 36
+      },
+      "note": "0,15 × 240 = 36."
+    },
+    {
+      "id": "calcul-06",
+      "kind": "quality",
+      "prompt": "What is the remainder when 263 is divided by 12? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 11
+      },
+      "note": "263 = 21 × 12 + 11."
+    },
+    {
+      "id": "calcul-07",
+      "kind": "quality",
+      "prompt": "How many seconds are in 6 minutes and 13 seconds? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 373
+      },
+      "note": "6 × 60 + 13 = 373."
+    },
+    {
+      "id": "calcul-08",
+      "kind": "quality",
+      "prompt": "What is 4 cubed minus 3 squared? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 55
+      },
+      "note": "64 - 9 = 55."
+    },
+    {
+      "id": "calcul-09",
+      "kind": "quality",
+      "prompt": "What is the perimeter of a rectangle with sides 12 cm and 7 cm? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 38
+      },
+      "note": "2 × (12 + 7) = 38."
+    },
+    {
+      "id": "calcul-10",
+      "kind": "quality",
+      "prompt": "A 60-euro item is discounted by 25 percent. What is its sale price? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 45
+      },
+      "note": "The price is 75 percent of 60."
+    },
+    {
+      "id": "calcul-11",
+      "kind": "quality",
+      "prompt": "Combien de centimètres font 8 mètres et 4 centimètres ? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 804
+      },
+      "note": "8 mètres valent 800 centimètres."
+    },
+    {
+      "id": "calcul-12",
+      "kind": "quality",
+      "prompt": "What is the least common multiple of 6 and 14? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 42
+      },
+      "note": "6 = 2 × 3, 14 = 2 × 7."
+    },
+    {
+      "id": "logique-01",
+      "kind": "quality",
+      "prompt": "Aïcha est devant Lou. Sami est derrière Lou. Qui est au milieu ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Lou"
+      },
+      "note": "L’ordre est Aïcha, Lou, Sami."
+    },
+    {
+      "id": "logique-02",
+      "kind": "quality",
+      "prompt": "Les boîtes bleues sont toutes lourdes. Cette boîte est légère et seule une boîte rouge peut être légère. De quelle couleur est-elle ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "rouge"
+      },
+      "note": "La règle réserve les boîtes légères au rouge."
+    },
+    {
+      "id": "logique-03",
+      "kind": "quality",
+      "prompt": "Si nous sommes lundi et que le train part dans trois jours, quel jour part-il ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "jeudi"
+      },
+      "note": "Mardi, mercredi, jeudi."
+    },
+    {
+      "id": "logique-04",
+      "kind": "quality",
+      "prompt": "Dans le cycle nord, est, sud, ouest, quelle direction vient juste après le sud ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "ouest"
+      },
+      "note": "Ouest est le quatrième terme du cycle."
+    },
+    {
+      "id": "logique-05",
+      "kind": "quality",
+      "prompt": "La petite clé ouvre le tiroir haut. La grande ouvre le tiroir bas. Quelle taille de clé ouvre le tiroir bas ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "grande"
+      },
+      "note": "La deuxième phrase associe la grande clé au tiroir bas."
+    },
+    {
+      "id": "logique-06",
+      "kind": "quality",
+      "prompt": "Ava finishes after Bo, but before Chen. Who finishes last? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Chen"
+      },
+      "note": "The order is Bo, Ava, Chen."
+    },
+    {
+      "id": "logique-07",
+      "kind": "quality",
+      "prompt": "If every member of group X has a badge and Cam is in X, does Cam have a badge? Answer yes or no. Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "yes"
+      },
+      "note": "The rule applies to every member of X."
+    },
+    {
+      "id": "logique-08",
+      "kind": "quality",
+      "prompt": "The bus leaves one day before Saturday. Which day is that? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Friday"
+      },
+      "note": "Friday immediately precedes Saturday."
+    },
+    {
+      "id": "logique-09",
+      "kind": "quality",
+      "prompt": "Four switches are named L, M, N, O. Only N and O work. Which working switch comes first alphabetically? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "N"
+      },
+      "note": "N sorts before O."
+    },
+    {
+      "id": "logique-10",
+      "kind": "quality",
+      "prompt": "The sequence repeats red, gold, green. What color is the fifth item? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "gold"
+      },
+      "note": "Items four and five repeat red and gold."
+    },
+    {
+      "id": "logique-11",
+      "kind": "quality",
+      "prompt": "Un panneau dit « le passage ouvre après 14 h ». À 13 h, est-il ouvert ? Réponds oui ou non. Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "non"
+      },
+      "note": "13 h précède l’heure indiquée."
+    },
+    {
+      "id": "logique-12",
+      "kind": "quality",
+      "prompt": "P lies west of Q, and Q lies west of R. Which point is farthest east? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "R"
+      },
+      "note": "East is the opposite of west."
+    },
+    {
+      "id": "lecture-01",
+      "kind": "quality",
+      "prompt": "Note : « Le musée prête une lampe à Nora et un vase à Jules. » Quel objet reçoit Jules ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "vase"
+      },
+      "note": "Le vase est attribué à Jules."
+    },
+    {
+      "id": "lecture-02",
+      "kind": "quality",
+      "prompt": "Avis : « L’atelier bois se déroule salle Indigo et l’atelier métal salle Ambre. » Quelle salle accueille le bois ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Indigo"
+      },
+      "note": "La première association désigne Indigo."
+    },
+    {
+      "id": "lecture-03",
+      "kind": "quality",
+      "prompt": "Journal : « Mardi, le cargo est à quai. Mercredi, ses caisses sont à la gare. » Où sont les caisses mercredi ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "gare"
+      },
+      "note": "Le lieu indiqué pour mercredi est la gare."
+    },
+    {
+      "id": "lecture-04",
+      "kind": "quality",
+      "prompt": "Récit : « Ada ferme le coffre, puis Ruben referme le portail. » Qui ferme le coffre ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Ada"
+      },
+      "note": "Ada est le sujet de la première action."
+    },
+    {
+      "id": "lecture-05",
+      "kind": "quality",
+      "prompt": "La ligne locale dessert Orme le matin et Saule le soir. Quel arrêt est desservi le soir ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Saule"
+      },
+      "note": "Le texte réserve Saule au soir."
+    },
+    {
+      "id": "lecture-06",
+      "kind": "quality",
+      "prompt": "The garden sign says basil is free and thyme costs two coins. Which herb is free? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "basil"
+      },
+      "note": "The sign explicitly marks basil as free."
+    },
+    {
+      "id": "lecture-07",
+      "kind": "quality",
+      "prompt": "The ferry named Maple arrives before the ferry named Finch. Which ferry arrives second? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Finch"
+      },
+      "note": "Finch comes after Maple."
+    },
+    {
+      "id": "lecture-08",
+      "kind": "quality",
+      "prompt": "The log reads: Ria took the map, Joel took the lamp. Who took the lamp? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Joel"
+      },
+      "note": "The second clause names Joel."
+    },
+    {
+      "id": "lecture-09",
+      "kind": "quality",
+      "prompt": "The blue ticket is for the upper deck. The white ticket is for the lower deck. What color is the upper ticket? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "blue"
+      },
+      "note": "The first sentence gives the association."
+    },
+    {
+      "id": "lecture-10",
+      "kind": "quality",
+      "prompt": "Text: June brought pears. Mel brought figs. Sam brought dates. Who brought figs? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Mel"
+      },
+      "note": "The second sentence attributes the figs to Mel."
+    },
+    {
+      "id": "lecture-11",
+      "kind": "quality",
+      "prompt": "Note : Malo a loué une barque pour trois heures. Combien d’heures dure la location ? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 3
+      },
+      "note": "La durée annoncée est de trois heures."
+    },
+    {
+      "id": "lecture-12",
+      "kind": "quality",
+      "prompt": "The account had 20 credits before Cora added 7. How many credits did it hold immediately afterwards? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 27
+      },
+      "note": "The increase takes the balance from 20 to 27."
+    },
+    {
+      "id": "code-01",
+      "kind": "quality",
+      "prompt": "Quel entier affiche Python avec print(23 // 5) ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 4
+      },
+      "note": "La division entière donne 4."
+    },
+    {
+      "id": "code-02",
+      "kind": "quality",
+      "prompt": "Quel entier affiche JavaScript avec console.log([4,8,2].length) ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 3
+      },
+      "note": "Le tableau comporte trois éléments."
+    },
+    {
+      "id": "code-03",
+      "kind": "quality",
+      "prompt": "En C++, que vaut 13 % 4 pour deux int positifs ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 1
+      },
+      "note": "13 = 3 × 4 + 1."
+    },
+    {
+      "id": "code-04",
+      "kind": "quality",
+      "prompt": "En Python, quel entier donne len(\"pivot\") ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 5
+      },
+      "note": "La chaîne comporte cinq lettres."
+    },
+    {
+      "id": "code-05",
+      "kind": "quality",
+      "prompt": "En Rust, quel entier donne (2..7).count() ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 5
+      },
+      "note": "L’intervalle contient 2 à 6."
+    },
+    {
+      "id": "code-06",
+      "kind": "quality",
+      "prompt": "In Python, what integer is returned by sum([1,4,9])? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 14
+      },
+      "note": "The elements sum to 14."
+    },
+    {
+      "id": "code-07",
+      "kind": "quality",
+      "prompt": "In JavaScript, what does Number(true) return? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 1
+      },
+      "note": "Numeric coercion maps true to one."
+    },
+    {
+      "id": "code-08",
+      "kind": "quality",
+      "prompt": "In Rust, what integer is the result of [9, 3, 6][1]? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 3
+      },
+      "note": "Index one is the second element."
+    },
+    {
+      "id": "code-09",
+      "kind": "quality",
+      "prompt": "What value does C++ int(7.9) produce? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 7
+      },
+      "note": "Conversion truncates toward zero."
+    },
+    {
+      "id": "code-10",
+      "kind": "quality",
+      "prompt": "In Python, give the string printed by print(\"atlas\"[1:4]). Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "tla"
+      },
+      "note": "The slice selects indices one through three."
+    },
+    {
+      "id": "code-11",
+      "kind": "quality",
+      "prompt": "En Python, quelle chaîne donne \"jo\" + \"ie\" ? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "joie"
+      },
+      "note": "L’opérateur concatène les deux chaînes."
+    },
+    {
+      "id": "code-12",
+      "kind": "quality",
+      "prompt": "In JavaScript, what string is printed by console.log(\"atlas\".toUpperCase())? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "ATLAS"
+      },
+      "note": "All five letters are converted to uppercase."
+    },
+    {
+      "id": "stable-01",
+      "kind": "quality",
+      "prompt": "Quel est le symbole chimique de l’oxygène ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "O"
+      },
+      "note": "Le symbole de l’oxygène est O."
+    },
+    {
+      "id": "stable-02",
+      "kind": "quality",
+      "prompt": "Quelle planète du Système solaire se trouve immédiatement au-delà de la Terre ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Mars"
+      },
+      "note": "Mars est la planète suivante en partant du Soleil."
+    },
+    {
+      "id": "stable-03",
+      "kind": "quality",
+      "prompt": "Quel instrument indique la pression atmosphérique ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "baromètre"
+      },
+      "note": "Le baromètre mesure la pression atmosphérique."
+    },
+    {
+      "id": "stable-04",
+      "kind": "quality",
+      "prompt": "Combien de côtés comporte un hexagone ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 6
+      },
+      "note": "Par définition, un hexagone a six côtés."
+    },
+    {
+      "id": "stable-05",
+      "kind": "quality",
+      "prompt": "Quel solide a six faces carrées et douze arêtes de même longueur ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "cube"
+      },
+      "note": "Ces propriétés caractérisent un cube."
+    },
+    {
+      "id": "stable-06",
+      "kind": "quality",
+      "prompt": "What is the chemical symbol for gold? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Au"
+      },
+      "note": "Gold uses the symbol Au."
+    },
+    {
+      "id": "stable-07",
+      "kind": "quality",
+      "prompt": "How many degrees are in a right angle? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 90
+      },
+      "note": "A right angle is one quarter of 360 degrees."
+    },
+    {
+      "id": "stable-08",
+      "kind": "quality",
+      "prompt": "What unit has the symbol kg? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "kilogram"
+      },
+      "note": "kg is the SI symbol for kilogram."
+    },
+    {
+      "id": "stable-09",
+      "kind": "quality",
+      "prompt": "Which planet is closest to the Sun? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "Mercury"
+      },
+      "note": "Mercury is the innermost planet."
+    },
+    {
+      "id": "stable-10",
+      "kind": "quality",
+      "prompt": "How many months are there in a Gregorian year? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "number",
+        "expected": 12
+      },
+      "note": "The Gregorian calendar divides the year into twelve months."
+    },
+    {
+      "id": "stable-11",
+      "kind": "quality",
+      "prompt": "Quel organe propulse le sang dans l’organisme humain ? Réponds uniquement par la valeur demandée.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "cœur"
+      },
+      "note": "Les contractions du cœur créent le débit sanguin."
+    },
+    {
+      "id": "stable-12",
+      "kind": "quality",
+      "prompt": "What is the name of the shape with three sides? Respond with only the requested value.",
+      "max_tokens": 64,
+      "temperature": 0,
+      "seed": 1,
+      "reasoning_effort": "none",
+      "check": {
+        "type": "exact",
+        "expected": "triangle"
+      },
+      "note": "A three-sided polygon is a triangle."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+#version 460
+// Y = X W^T for many positions, W and X in F16 in memory: ROWS rows by P positions for each workgroup, products in F32.
+#include "common.glsl"
+#extension GL_KHR_cooperative_matrix : require
+#extension GL_KHR_memory_scope_semantics : require
+#extension GL_EXT_shader_16bit_storage : require
+layout(local_size_x = 64) in;
+layout(constant_id = 1) const uint P = 64;                 // positions, a multiple of 16
+layout(constant_id = 2) const uint ROWS = 64;
+layout(constant_id = 3) const uint OUT = 0;                // 0: F32, 1: F16, 2: F16 after the activation of the networks, in panels
+// Panels: 16 rows (W) or 16 positions (X) side by side, column after column, so that a 16 by 16 block is in one piece.
+layout(constant_id = 4) const uint PANELS = 0;             // 1: W, 2: X, 3: both
+layout(push_constant, scalar) uniform Push { uint64_t w, x, y; uint rows, cols; float scale; } pc;
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer Halves { float16_t v[]; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutHalves { float16_t v[]; };
+#define Full coopmat<float, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator>
+void main() {
+    const uint row = gl_WorkGroupID.x * ROWS, first = gl_WorkGroupID.y * P;
+    Full acc[ROWS / 16][P / 16];
+    [[unroll]] for (uint r = 0; r < ROWS / 16; ++r) [[unroll]] for (uint p = 0; p < P / 16; ++p) acc[r][p] = Full(0.0);
+    Halves w = Halves(pc.w), x = Halves(pc.x);
+    [[dont_unroll]] for (uint col = 0; col < pc.cols; col += 16) {
+        coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseA> a[ROWS / 16];
+        coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseB> b[P / 16];
+        [[unroll]] for (uint r = 0; r < ROWS / 16; ++r) {
+            if ((PANELS & 1) != 0) coopMatLoad(a[r], w.v, (row + 16 * r) * pc.cols + col * 16, 16, gl_CooperativeMatrixLayoutColumnMajor);
+            else coopMatLoad(a[r], w.v, (row + 16 * r) * pc.cols + col, pc.cols, gl_CooperativeMatrixLayoutRowMajor);
+        }
+        [[unroll]] for (uint p = 0; p < P / 16; ++p) {
+            if ((PANELS & 2) != 0) coopMatLoad(b[p], x.v, (first + 16 * p) * pc.cols + col * 16, 16, gl_CooperativeMatrixLayoutRowMajor);
+            else coopMatLoad(b[p], x.v, (first + 16 * p) * pc.cols + col, pc.cols, gl_CooperativeMatrixLayoutColumnMajor);
+        }
+        [[unroll]] for (uint r = 0; r < ROWS / 16; ++r) [[unroll]] for (uint p = 0; p < P / 16; ++p) acc[r][p] = coopMatMulAdd(a[r], b[p], acc[r][p]);
+    }
+    [[unroll]] for (uint r = 0; r < ROWS / 16; ++r) [[unroll]] for (uint p = 0; p < P / 16; ++p) {
+        if (OUT == 2) for (uint i = 0; i < acc[r][p].length(); ++i) { const float v = acc[r][p][i], u = v > 0.0 ? 16.0 * tanh(min(v / 16.0, 20.0)) : 0.0; acc[r][p][i] = u * u; }
+        const uint at = (first + 16 * p) * pc.rows + row + 16 * r;
+        if (OUT == 2) coopMatStore(coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator>(acc[r][p] * pc.scale), OutHalves(pc.y).v, (first + 16 * p) * pc.rows + (row + 16 * r) * 16, 16, gl_CooperativeMatrixLayoutRowMajor);
+        else if (OUT == 0) coopMatStore(acc[r][p] * pc.scale, OutF32(pc.y).v, at, pc.rows, gl_CooperativeMatrixLayoutColumnMajor);
+        else coopMatStore(coopmat<float16_t, gl_ScopeSubgroup, 16, 16, gl_MatrixUseAccumulator>(acc[r][p] * pc.scale), OutHalves(pc.y).v, at, pc.rows, gl_CooperativeMatrixLayoutColumnMajor);
+    }
+}

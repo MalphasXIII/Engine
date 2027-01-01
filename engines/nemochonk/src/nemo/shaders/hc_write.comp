@@ -1,0 +1,13 @@
+#version 460
+// stream[s] = sum over t of mix[s][t] stream[t] + w[s] y. One vec4 per invocation, 12 workgroups per position.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t stream, y; float mix_[9]; float w[3]; } pc;
+void main() {
+    const uint i = gl_GlobalInvocationID.x, at = i / 768 * 3 * 768 + i % 768;
+    OutV4 s = OutV4(pc.stream);
+    const vec4 a = s.v[at], b = s.v[at + 768], c = s.v[at + 1536], y = RefV4(pc.y).v[i];
+    s.v[at] = pc.mix_[0] * a + pc.mix_[1] * b + pc.mix_[2] * c + pc.w[0] * y;
+    s.v[at + 768] = pc.mix_[3] * a + pc.mix_[4] * b + pc.mix_[5] * c + pc.w[1] * y;
+    s.v[at + 1536] = pc.mix_[6] * a + pc.mix_[7] * b + pc.mix_[8] * c + pc.w[2] * y;
+}

@@ -1,0 +1,174 @@
+// Opens the interface on the local server that already runs, if there is one: that server is left alone
+// when the interface closes, others may use it. Otherwise starts one without a console, and stops it
+// when the interface closes. The job object also stops it if this program is killed.
+// Usage: kroll-launch.exe <name> <server command line, or - to never start one> <interface command line>
+#include <winsock2.h>
+#include <windows.h>
+#include <iphlpapi.h>
+#include <shellapi.h>
+#include <tlhelp32.h>
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+static int fail(const std::wstring& what) {
+    const DWORD code = GetLastError();
+    MessageBoxW(nullptr, (what + L"\nErreur Windows " + std::to_wstring(code) + L".").c_str(), L"Kroll Engine", MB_ICONERROR);
+    return 1;
+}
+
+static bool start(const wchar_t* command, DWORD flags, PROCESS_INFORMATION& out, HANDLE log = nullptr) {
+    std::wstring line = command;
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    if (log) si.dwFlags = STARTF_USESTDHANDLES, si.hStdOutput = si.hStdError = log;
+    return CreateProcessW(nullptr, line.data(), nullptr, nullptr, log != nullptr, flags, nullptr, nullptr, &si, &out);
+}
+
+// %LOCALAPPDATA%\\KrollEngine\\<name>.log, inheritable; the previous one is kept as .old past 1 MiB.
+// Null when it cannot be opened: the program works without it.
+static HANDLE open_log(const wchar_t* name) {
+    wchar_t base[MAX_PATH];
+    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", base, MAX_PATH);
+    if (!n || n >= MAX_PATH) return nullptr;
+    const std::wstring folder = std::wstring(base) + L"\\KrollEngine", file = folder + L"\\" + name + L".log";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    WIN32_FILE_ATTRIBUTE_DATA info{};
+    if (GetFileAttributesExW(file.c_str(), GetFileExInfoStandard, &info) && (info.nFileSizeHigh || info.nFileSizeLow > (1u << 20)))
+        MoveFileExW(file.c_str(), (file + L".old").c_str(), MOVEFILE_REPLACE_EXISTING);
+    SECURITY_ATTRIBUTES inherit{sizeof inherit, nullptr, TRUE};
+    const HANDLE h = CreateFileW(file.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    return h == INVALID_HANDLE_VALUE ? nullptr : h;
+}
+
+// Processes of this session with this program name.
+static std::vector<DWORD> running(const std::wstring& program) {
+    std::vector<DWORD> found;
+    const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (all == INVALID_HANDLE_VALUE) return found;
+    PROCESSENTRY32W entry{};
+    entry.dwSize = sizeof entry;
+    for (BOOL more = Process32FirstW(all, &entry); more; more = Process32NextW(all, &entry))
+        if (!_wcsicmp(entry.szExeFile, program.c_str())) found.push_back(entry.th32ProcessID);
+    CloseHandle(all);
+    return found;
+}
+
+// Port on 127.0.0.1 where one of these processes listens, the wanted one first; 0 if none.
+static unsigned short listening(const std::vector<DWORD>& processes, unsigned short wanted) {
+    std::vector<char> buffer;
+    DWORD size = 0, result = ERROR_INSUFFICIENT_BUFFER;
+    for (int i = 0; i < 5 && result == ERROR_INSUFFICIENT_BUFFER; ++i) {
+        buffer.resize(size + 1024);
+        size = static_cast<DWORD>(buffer.size());
+        result = GetExtendedTcpTable(buffer.data(), &size, TRUE, AF_INET, TCP_TABLE_OWNER_PID_LISTENER, 0);
+    }
+    if (result != NO_ERROR) return 0;
+    const auto& table = *reinterpret_cast<const MIB_TCPTABLE_OWNER_PID*>(buffer.data());
+    unsigned short port = 0;
+    for (DWORD i = 0; i < table.dwNumEntries; ++i) {
+        const auto& row = table.table[i];
+        if (row.dwLocalAddr != 0x0100007f || std::find(processes.begin(), processes.end(), row.dwOwningPid) == processes.end()) continue;
+        const auto p = static_cast<unsigned short>((row.dwLocalPort & 0xff) << 8 | (row.dwLocalPort >> 8 & 0xff));
+        if (p == wanted) return p;
+        if (!port) port = p;
+    }
+    return port;
+}
+
+// First word of a command line without its folder.
+static std::wstring program_of(const std::wstring& command) {
+    int count = 0;
+    wchar_t** words = CommandLineToArgvW(command.c_str(), &count);
+    const std::wstring path = words && count ? words[0] : L"";
+    LocalFree(words);
+    return path.substr(path.find_last_of(L"\\/") + 1);
+}
+
+// Brings forward the window of this interface program, if it is open.
+static bool show_open(const std::wstring& command) {
+    int count = 0;
+    wchar_t** words = CommandLineToArgvW(command.c_str(), &count);
+    const std::wstring path = words && count ? words[0] : L"";
+    LocalFree(words);
+    for (HWND window = nullptr; (window = FindWindowExW(nullptr, window, L"KrollEngineWindow", nullptr));) {
+        DWORD id = 0;
+        GetWindowThreadProcessId(window, &id);
+        const HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, id);
+        wchar_t image[1024];
+        DWORD size = 1024;
+        const bool same = process && QueryFullProcessImageNameW(process, 0, image, &size) && !_wcsicmp(image, path.c_str());
+        if (process) CloseHandle(process);
+        if (!same) continue;
+        if (IsIconic(window)) ShowWindow(window, SW_RESTORE);
+        SetForegroundWindow(window);
+        return true;
+    }
+    return false;
+}
+
+int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+    int count = 0;
+    wchar_t** args = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!args || count != 4) {
+        MessageBoxW(nullptr, L"Utilisation : kroll-launch.exe nom serveur interface", L"Kroll Engine", MB_ICONERROR);
+        return 2;
+    }
+    CreateMutexW(nullptr, FALSE, (std::wstring(L"Local\\KrollLaunch.") + args[1]).c_str());
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        if (!show_open(args[3])) MessageBoxW(nullptr, L"Ce programme est déjà ouvert.", L"Kroll Engine", MB_ICONINFORMATION);
+        return 0;
+    }
+    if (show_open(args[3])) return 0;
+    const bool never = !wcscmp(args[2], L"-");
+    std::wstring interface_line = args[3];
+    const std::wstring prefix = L"http://127.0.0.1:";
+    const size_t url = interface_line.find(prefix);
+    const size_t digits = url == std::wstring::npos ? url : url + prefix.size();
+    const auto wanted = static_cast<unsigned short>(url == std::wstring::npos ? 0 : _wtoi(interface_line.c_str() + digits));
+    const auto servers = running(never ? L"kroll-engine.exe" : program_of(args[2]));
+    if (never || !servers.empty()) {
+        // A server that has just started may not listen yet. A second one is never started beside it:
+        // two models do not fit in memory. The interface keeps trying its address.
+        unsigned short port = listening(servers, wanted);
+        for (int i = 0; !port && !servers.empty() && i < 20; ++i) {
+            Sleep(250);
+            port = listening(servers, wanted);
+        }
+        if (port && url != std::wstring::npos) {
+            size_t end = digits;
+            while (end < interface_line.size() && iswdigit(interface_line[end])) ++end;
+            interface_line.replace(digits, end - digits, std::to_wstring(port));
+        }
+        PROCESS_INFORMATION guest{};
+        if (!start(interface_line.c_str(), 0, guest)) return fail(L"L'interface ne démarre pas.");
+        WaitForSingleObject(guest.hProcess, INFINITE);
+        return 0;
+    }
+    HANDLE job = CreateJobObjectW(nullptr, nullptr);
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limit{};
+    limit.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!job || !SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limit, sizeof limit)) return fail(L"Préparation impossible.");
+    PROCESS_INFORMATION server{}, ui{};
+    if (!start(args[2], CREATE_NO_WINDOW | CREATE_SUSPENDED, server, open_log(args[1]))) return fail(L"Le serveur local ne démarre pas.");
+    if (!AssignProcessToJobObject(job, server.hProcess)) {
+        TerminateProcess(server.hProcess, 1);
+        return fail(L"Le serveur local ne démarre pas.");
+    }
+    ResumeThread(server.hThread);
+    if (WaitForSingleObject(server.hProcess, 700) == WAIT_OBJECT_0) {
+        MessageBoxW(nullptr, L"Le serveur local s'est arrêté tout de suite. Le port est peut-être déjà utilisé.", L"Kroll Engine", MB_ICONERROR);
+        return 1;
+    }
+    if (!start(interface_line.c_str(), 0, ui)) return fail(L"L'interface ne démarre pas.");
+    WaitForSingleObject(ui.hProcess, INFINITE);
+    // Ctrl+C on the hidden console of the server lets it save what it learned. Closing the job handle
+    // stops it if it does not answer.
+    if (AttachConsole(server.dwProcessId)) {
+        SetConsoleCtrlHandler(nullptr, TRUE);
+        if (GenerateConsoleCtrlEvent(CTRL_C_EVENT, 0)) WaitForSingleObject(server.hProcess, 15000);
+        FreeConsole();
+    }
+    return 0;
+}

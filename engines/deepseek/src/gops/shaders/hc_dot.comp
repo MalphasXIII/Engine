@@ -1,0 +1,20 @@
+#version 460
+// Workgroup (r, pos): r < rows gives fn[r] . s, r == rows gives s . s, with s the whole stream of one position.
+// Loads are grouped (see rms_norm.comp): 8 groups of 4 consecutive floats per step.
+#include "common.glsl"
+layout(local_size_x = 64) in;
+layout(buffer_reference, scalar, buffer_reference_align = 4) readonly buffer RefV4 { vec4 v[]; };
+layout(push_constant, scalar) uniform Push { uint64_t fn, stream, o; uint width, rows; } pc;
+void main() {
+    const uint r = gl_WorkGroupID.x, pos = gl_WorkGroupID.y;
+    RefV4 s = RefV4(pc.stream + uint64_t(pos) * pc.width * 4);
+    RefV4 f = r < pc.rows ? RefV4(pc.fn + uint64_t(r) * pc.width * 4) : s;
+    vec4 sum = vec4(0.0);
+    for (uint i = gl_SubgroupInvocationID; i < pc.width / 4; i += 512) {     // the width is a multiple of 2048
+        vec4 a[8], b[8];
+        [[unroll]] for (uint q = 0; q < 8; ++q) { a[q] = f.v[i + q * 64]; b[q] = s.v[i + q * 64]; }
+        [[unroll]] for (uint q = 0; q < 8; ++q) sum += a[q] * b[q];
+    }
+    const float total = subgroupAdd(sum.x + sum.y + sum.z + sum.w);
+    if (subgroupElect()) OutF32(pc.o).v[pos * (pc.rows + 1) + r] = total;
+}

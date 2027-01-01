@@ -1,0 +1,93 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/kroll-http.7.md by tools/man/md2man.py. Do not edit.
+.TH "KROLL-HTTP" "7" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+kroll\-http \- interface HTTP de Kroll Engine
+.SH "DESCRIPTION"
+.PP
+Le serveur de \fBkroll\-engine serve\fR accepte le format OpenAI. Une réponse est écrite à la fois ; jusqu'à 8 autres demandes attendent leur tour. Si le client se déconnecte, le calcul s'arrête.
+.SH "ROUTES"
+.TP
+\fBPOST /v1/chat/completions\fR
+Réponse à une conversation, entière ou au fil de l'eau avec \fB"stream": true\fR.
+.TP
+\fBGET /v1/models\fR
+Modèles connus. Les champs \fBx_...\fR donnent le moteur, le dossier, la taille et les modes.
+.TP
+\fBGET /health\fR
+\fB200\fR si le serveur est prêt, \fB503\fR pendant un chargement. Ne demande pas de clé.
+.TP
+\fBGET /metrics\fR
+Vitesses, mémoire, activité et sondes du moteur. \fB?timeline=1\fR demande aussi la mesure des cycles, qui ralentit l'écriture.
+.TP
+\fBPOST /x/models/load\fR
+\fB{"model": "ID"}\fR change de modèle. Répond \fB202\fR, puis \fB/metrics\fR donne l'avancement.
+.TP
+\fBPOST /x/models/path\fR
+\fB{"model": "ID", "path": "DOSSIER"}\fR change le dossier du modèle pour le prochain chargement.
+.PP
+Par Tailscale, seules les trois premières routes existent.
+.SH "CHAMPS D'UNE DEMANDE"
+.TP
+\fBmodel\fR, \fBmessages\fR
+Obligatoires. Texte seulement, pas d'image.
+.TP
+\fBtemperature\fR, \fBtop_p\fR
+De 0 à 2 ; de plus de 0 à 1.
+.TP
+\fBmax_tokens\fR ou \fBmax_completion_tokens\fR
+Longueur maximale.
+.TP
+\fBseed\fR, \fBstop\fR
+Graine ; une à quatre suites qui arrêtent la réponse.
+.TP
+\fBreasoning_effort\fR
+\fBnone\fR, \fBminimal\fR, \fBlow\fR, \fBmedium\fR, \fBhigh\fR, \fBxhigh\fR, \fBmax\fR, ou un nombre de 1 à 100. Par défaut : 75, comme \fBhigh\fR.
+.TP
+\fBtools\fR, \fBtool_choice\fR
+Avec NemoChonk seulement. \fBtool_choice\fR vaut \fBauto\fR ou \fBnone\fR : rien ne peut forcer un appel.
+.TP
+\fBx_mode\fR
+\fBexact\fR, \fBperformance\fR ou \fBapprox\fR.
+.PP
+\fBn\fR différent de 1 et \fBfunctions\fR sont refusés.
+.SH "ERREURS"
+.TP
+\fB400\fR
+Demande invalide, ou champ non pris en charge.
+.TP
+\fB401\fR, \fB403\fR
+Clé absente ou fausse ; page web ou nom de serveur non autorisé.
+.TP
+\fB404\fR
+Route ou modèle inconnu.
+.TP
+\fB409\fR
+Changement de modèle impossible pendant une réponse ou un chargement.
+.TP
+\fB413\fR, \fB415\fR
+Demande trop grande (32 Mio au plus) ; contenu autre que JSON.
+.TP
+\fB429\fR
+File d'attente pleine.
+.TP
+\fB500\fR, \fB503\fR
+Erreur du moteur ; modèle pas encore chargé.
+.SH "EXEMPLE"
+.PP
+.RS 4
+.EX
+curl http://127.0.0.1:8080/v1/chat/completions \-H "Content\-Type: application/json" \-d @demande.json
+.EE
+.RE
+.PP
+avec, dans \fBdemande.json\fR :
+.PP
+.RS 4
+.EX
+{"model": "ID", "messages": [{"role": "user", "content": "Bonjour"}], "stream": false}
+.EE
+.RE
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBengine.json\fR(5)

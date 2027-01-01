@@ -1,0 +1,23 @@
+#version 460
+// Small element-wise steps of the attention.
+#include "attn.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint OP = 0;
+const uint STORE = 0, POOL = 1, JOIN = 2;
+layout(push_constant, scalar) uniform Push { uint64_t a, b, o; uint width, first, rows, n; } pc;
+void main() {
+    const uint d = gl_GlobalInvocationID.x, r = gl_WorkGroupID.y;
+    if (d >= pc.width) return;
+    if (OP == STORE) {                                   // row r of a -> row (first + r) % rows of o
+        OutF32(pc.o).v[((pc.first + r) % pc.rows) * pc.width + d] = RefF32(pc.a).v[r * pc.width + d];
+    } else if (OP == POOL) {                             // group first + r: members 2g and 2g + 1 of rings a (values), b (scores)
+        const uint g = pc.first + r;
+        const uint m0 = ((2 * g) % pc.rows) * pc.width + d, m1 = ((2 * g + 1) % pc.rows) * pc.width + d;
+        const float s0 = RefF32(pc.b).v[m0], s1 = RefF32(pc.b).v[m1], top = max(s0, s1);
+        const float w0 = exp_exact(s0 - top), w1 = exp_exact(s1 - top);
+        OutF32(pc.o).v[r * pc.width + d] = (w0 * RefF32(pc.a).v[m0] + w1 * RefF32(pc.a).v[m1]) / (w0 + w1);
+    } else {                                             // a [part][pos][width] -> o [pos][part][width]; r = part * n + pos
+        const uint part = r / pc.n, pos = r % pc.n;
+        OutF32(pc.o).v[(pos * pc.rows + part) * pc.width + d] = RefF32(pc.a).v[r * pc.width + d];
+    }
+}

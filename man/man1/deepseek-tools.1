@@ -1,0 +1,58 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/deepseek-tools.1.md by tools/man/md2man.py. Do not edit.
+.TH "DEEPSEEK-TOOLS" "1" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+deepseek\-tools \- outils de contrôle et de mesure du moteur DeepSeek
+.SH "DESCRIPTION"
+.PP
+Programmes de développement, compilés avec \fBengines/deepseek\fR. Ceux qui prennent \fIMODELE\fR (premier fichier GGUF) et \fIENGRAM\fR (table Engram) chargent le modèle : ne pas les lancer pendant que le serveur tourne. L'en-tête de chaque fichier source donne le détail.
+.SH "MODÈLE ENTIER"
+.TP
+\fBengine_run\fR \fIMODELE\fR \fB\-\-engram\fR \fIENGRAM\fR [\fB\-\-draft\fR \fIDSPARK\fR] [\fB\-\-mode\fR \fIMODE\fR] [\fB\-\-max\-tokens\fR \fIN\fR] [\fB\-\-effort\fR \fIN\fR] [\fB\-\-temperature\fR \fIX\fR] [\fB\-\-seed\fR \fIN\fR] [\fB\-\-vram\-gib\fR \fIX\fR] [\fB\-\-ram\-gib\fR \fIX\fR] [\fB\-\-context\fR \fIN\fR] [\fB\-\-trace\fR \fIF\fR] \fIQUESTION\fR
+Une réponse dans la console, puis les mesures.
+.TP
+\fBquality\fR \fIMODELE\fR \fB\-\-engram\fR \fIENGRAM\fR \fB\-\-text\fR \fIF\fR [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-skip\fR \fIA,B\fR] [\fB\-\-ram\-skip\fR \fIA,B\fR] [\fB\-\-gap\fR \fIA,B\fR] [\fB\-\-renormalise\fR] [\fB\-\-batch\fR \fIN\fR] [\fB\-\-json\fR \fIF\fR]
+Ce que le mode rapide perd par rapport au mode exact, sur le même texte.
+.TP
+\fBdspark_bench\fR \fIMODELE\fR \fIENGRAM\fR \fIDSPARK\fR [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-new\fR \fIN\fR] [\fB\-\-window\fR \fI4..7\fR] [\fB\-\-skip\fR \fIX\fR] [\fB\-\-ram\-skip\fR \fIX\fR] \fIINVITE\fR
+La même réponse sans et avec le brouillon DSpark.
+.TP
+\fBgmodel_bench\fR \fIMODELE\fR \fIENGRAM\fR [\fB\-\-context\fR \fIN\fR] [\fB\-\-new\fR \fIN\fR] [\fB\-\-skip\fR \fIX\fR] [\fB\-\-gap\fR \fIX\fR] [\fB\-\-parts\fR] \fIINVITE\fR
+Vitesse d'écriture et répartition du temps.
+.TP
+\fBgmodel_compare\fR \fIMODELE\fR \fIENGRAM\fR [\fB\-\-tokens\fR \fIN\fR] [\fB\-\-batch\fR \fIN\fR] [\fB\-\-layers\fR \fIA,B\fR] [\fB\-\-isolate\fR] \fITEXTE\fR
+Compare la carte à la référence, étape par étape.
+.TP
+\fBgmodel_trace\fR \fIMODELE\fR \fIENGRAM\fR \fIDOSSIER\fR [\fB\-\-new\fR \fIN\fR] \fIQUESTION.txt\fR...
+Enregistre les experts demandés par de vraies réponses.
+.TP
+\fBgmodel_lost\fR \fIMODELE\fR \fIENGRAM\fR \fIECHANGES\fR [\fB\-\-prefix\fR \fIF\fR]...
+Compte les tokens perdus par le modèle.
+.TP
+\fBmodel_run\fR \fIDOSSIER\fR \fIENGRAM\fR \fBoff\fR|\fBcache\fR|\fBfull\fR \fIN\fR \fIINVITE\fR [\fB\-\-trace\fR \fIF\fR]
+Modèle de référence, lent, sur le processeur.
+.SH "COMPOSANTS"
+.TP
+\fBvk_bench\fR [\fBtransfer\fR] [\fBbusy\fR] [\fBlatency\fR] [\fBvram\fR] [\fBkernels\fR] [\fBexpert\fR] [\fB\-\-quick\fR] [\fB\-\-reps\fR \fIN\fR]
+Carte graphique : copies, attente, lecture de la VRAM, noyaux.
+.TP
+\fBdense_bench\fR [\fB\-\-no\-awake\fR] [\fB\-\-placement\fR]
+Matrices communes sur la carte.
+.TP
+\fBquant_bench\fR [\fB\-\-type\fR \fIT\fR] [\fB\-\-isa\fR \fBscalar\fR|\fBavx2\fR|\fBavx512\fR] [\fB\-\-threads\fR \fIN\fR]
+Noyaux du processeur.
+.TP
+\fBcpuexp_bench\fR [\fBquick\fR]
+Un expert entier sur le processeur.
+.TP
+\fBio_bench\fR \fIDOSSIER\fR [\fIGIO\fR] [\fIREPETITIONS\fR]
+Lecture d'un disque. Crée un fichier temporaire, 8 Gio par défaut, puis l'efface.
+.TP
+\fBmemio_bench\fR \fIMODELE\fR \fIENGRAM\fR
+Lecture réelle du modèle et copies vers la VRAM.
+.TP
+\fBcache_sim\fR, \fBstore_sim\fR, \fBapprox_sim\fR
+Rejouent une trace avec d'autres réglages de cache. Sans carte ni modèle.
+.SH "VOIR AUSSI"
+.PP
+\fBkroll\-engine\fR(1), \fBeng\-bench\fR(1), \fBnemo\-tools\fR(1)

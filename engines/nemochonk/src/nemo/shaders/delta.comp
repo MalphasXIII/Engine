@@ -1,0 +1,50 @@
+#version 460
+// Gated delta rule. The state of a head is 128 keys x 64 values; the columns of values are independent, so a
+// workgroup takes 16 of them and each invocation keeps 2 rows in registers for the whole batch.
+// The state after each position goes to its own slot, which makes going back free.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t mixed, alpha, beta, a, dt, state, o, first; uint npos, slots; } pc;
+layout(constant_id = 0) const uint LAST = 0;               // 1: only the state after the last position is written
+layout(constant_id = 1) const uint ALPHA = 24;             // floats from one position to the next
+layout(constant_id = 2) const uint BETA = 72;
+const uint C = 16896, G = 24, SLOT = 24 * 128 * 64;
+void main() {
+    const uint me = gl_SubgroupInvocationID, head = gl_WorkGroupID.x, block = gl_WorkGroupID.y;
+    const uint part = (head * 4 + block) * 512 + me * 4;          // in vec4
+    const uint first = RefU32(pc.first).v[0];
+    vec4 s[8];
+    {
+        RefV4 from = RefV4(pc.state + uint64_t(first % pc.slots) * SLOT * 4);
+        [[unroll]] for (uint c = 0; c < 4; ++c) { s[c] = from.v[part + c]; s[4 + c] = from.v[part + 256 + c]; }
+        if (first == 0) [[unroll]] for (uint c = 0; c < 8; ++c) s[c] = vec4(0.0);
+    }
+    RefF32 m = RefF32(pc.mixed);
+    [[dont_unroll]] for (uint p = 0; p < pc.npos; ++p) {
+        const uint row = p * C;
+        vec2 q = vec2(m.v[row + head * 128 + me], m.v[row + head * 128 + 64 + me]);
+        q /= max(sqrt(subgroupAdd(dot(q, q))), 1e-6);
+        const float al = RefF32(pc.alpha).v[p * ALPHA + head] + RefF32(pc.dt).v[head];
+        const float g = (al > 30.0 ? al : log(1.0 + exp(al))) * RefF32(pc.a).v[head], decay = exp(g);
+        [[unroll]] for (uint c = 0; c < 8; ++c) s[c] *= decay;
+        [[unroll]] for (uint r = 0; r < 3; ++r) {
+            const uint at = row + 3072 + (r * G + head) * 128;
+            vec2 k = vec2(m.v[at + me], m.v[at + 64 + me]);
+            k /= max(sqrt(subgroupAdd(dot(k, k))), 1e-6);
+            const float beta = 1.0 / (1.0 + exp(-RefF32(pc.beta).v[p * BETA + r * G + head]));
+            const uint va = (row + 12288 + (r * G + head) * 64 + block * 16) / 4;
+            [[unroll]] for (uint c = 0; c < 4; ++c) {
+                const vec4 d = beta * (RefV4(pc.mixed).v[va + c] - subgroupAdd(k.x * s[c] + k.y * s[4 + c]));
+                s[c] += k.x * d;
+                s[4 + c] += k.y * d;
+            }
+        }
+        [[unroll]] for (uint c = 0; c < 4; ++c) {
+            const vec4 r = subgroupAdd(q.x * s[c] + q.y * s[4 + c]);
+            if (me == c) OutV4(pc.o).v[(p * G + head) * 16 + block * 4 + c] = r * 0.08838834764831845;   // 1 / sqrt(128)
+        }
+        if (LAST == 1 && p + 1 < pc.npos) continue;
+        OutV4 to = OutV4(pc.state + uint64_t((first + p + 1) % pc.slots) * SLOT * 4);
+        [[unroll]] for (uint c = 0; c < 4; ++c) { to.v[part + c] = s[c]; to.v[part + 256 + c] = s[4 + c]; }
+    }
+}

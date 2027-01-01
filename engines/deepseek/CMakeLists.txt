@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.28)
+project(kroll_engine LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(MSVC)
+  add_compile_options(/W4 /utf-8 /permissive- /EHsc)
+  add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
+endif()
+enable_testing()
+# Each module owns its directory: include/, src, tests and CMakeLists.txt.
+# The headers of src/core, used by the modules it is built from.
+add_library(eng_core_api INTERFACE)
+target_include_directories(eng_core_api INTERFACE ${CMAKE_SOURCE_DIR}/src/core/include)
+target_link_libraries(eng_core_api INTERFACE eng_spec)
+# core comes after backend: with it, it builds eng_core.dll.
+foreach(m gguf tok quant io vk model cache spec par prof mem gops gattn memio cpuexp approx gmodel dspark backend core)
+  if(EXISTS ${CMAKE_SOURCE_DIR}/src/${m}/CMakeLists.txt)
+    add_subdirectory(src/${m})
+  endif()
+endforeach()

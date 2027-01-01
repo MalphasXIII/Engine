@@ -1,0 +1,39 @@
+#version 460
+// One workgroup per position: the 16 largest biased scores, ties to the lower expert.
+// Loads are grouped (see rms_norm.comp), and no array is indexed by a variable: the compiler would keep it in
+// memory. Together these two made this shader many times slower.
+#include "common.glsl"
+#include "math.glsl"
+layout(local_size_x = 64) in;
+struct Entry { uint expert; float score, biased; };
+layout(buffer_reference, scalar, buffer_reference_align = 4) writeonly buffer OutE { Entry v[]; };
+layout(push_constant, scalar) uniform Push { uint64_t logits, bias, o; uint experts; } pc;
+const float NONE = -1.0 / 0.0;
+void main() {
+    const uint pos = gl_WorkGroupID.x, me = gl_SubgroupInvocationID, n = pc.experts;
+    float score[8], biased[8];                           // up to 512 experts
+    [[unroll]] for (uint q = 0; q < 8; ++q) {
+        const uint e = min(q * 64 + me, n - 1);
+        score[q] = RefF32(pc.logits).v[pos * n + e];
+        biased[q] = RefF32(pc.bias).v[e];
+    }
+    [[unroll]] for (uint q = 0; q < 8; ++q) {
+        score[q] = sqrt(softplus(score[q]));
+        biased[q] = q * 64 + me < n ? score[q] + biased[q] : NONE;
+    }
+    for (uint r = 0; r < 16; ++r) {
+        uint b = 0;
+        float best = biased[0], plain = score[0];
+        [[unroll]] for (uint q = 1; q < 8; ++q) {
+            const bool above = biased[q] > best;
+            b = above ? q : b;
+            best = above ? biased[q] : best;
+            plain = above ? score[q] : plain;
+        }
+        const float top = subgroupMax(best);
+        const uint winner = subgroupMin(best == top ? b * 64 + me : 0xffffffffu);
+        const bool mine = winner == b * 64 + me;
+        if (mine) OutE(pc.o).v[pos * 16 + r] = Entry(winner, plain, best);
+        [[unroll]] for (uint q = 0; q < 8; ++q) biased[q] = mine && q == b ? NONE : biased[q];
+    }
+}

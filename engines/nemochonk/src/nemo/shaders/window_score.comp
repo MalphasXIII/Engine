@@ -1,0 +1,20 @@
+#version 460
+// Query heads on fewer key heads of 128, over the last WINDOW positions of a ring. 64 keys per workgroup.
+// last: 0, or the last row of the block, which every row then sees.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(constant_id = 0) const uint HEADS = 16;
+layout(constant_id = 1) const uint KEYS = 2;
+layout(constant_id = 2) const uint WINDOW = 2048;
+layout(constant_id = 3) const uint SPAN = 2112;      // room for the scores of one head
+layout(push_constant, scalar) uniform Push { uint64_t q, keys, o; uint first, ring, last; } pc;
+void main() {
+    const uint j = gl_GlobalInvocationID.x, group = gl_WorkGroupID.y, now = pc.first + group / HEADS, from = now + 1 - min(now + 1, WINDOW), n = max(now, pc.last) + 1 - from;
+    if (j >= n) return;
+    const uint at = ((from + j) % pc.ring * KEYS + (group % HEADS) / (HEADS / KEYS)) * 32;
+    uvec2 k[32];
+    [[unroll]] for (uint i = 0; i < 32; ++i) k[i] = RefU2(pc.keys).v[at + i];
+    float s = 0.0;
+    [[unroll]] for (uint i = 0; i < 32; ++i) s += dot(half4(k[i]), RefV4(pc.q).v[group * 32 + i]);
+    OutF32(pc.o).v[group * SPAN + j] = s * 0.08838834764831845;
+}

@@ -1,0 +1,14 @@
+#version 460
+// One row per workgroup; width a multiple of 64.
+#include "nemo.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t x, w, b, o; uint width; float eps; } pc;
+void main() {
+    const uint row = gl_WorkGroupID.x * pc.width, me = gl_SubgroupInvocationID;
+    float sum = 0.0, square = 0.0;
+    for (uint i = me; i < pc.width; i += 64) sum += RefF32(pc.x).v[row + i];
+    const float mean = subgroupAdd(sum) / float(pc.width);
+    for (uint i = me; i < pc.width; i += 64) { const float v = RefF32(pc.x).v[row + i] - mean; square += v * v; }
+    const float k = 1.0 / sqrt(subgroupAdd(square) / float(pc.width) + pc.eps);
+    for (uint i = me; i < pc.width; i += 64) OutF32(pc.o).v[row + i] = (RefF32(pc.x).v[row + i] - mean) * k * RefF32(pc.w).v[i] + RefF32(pc.b).v[i];
+}

@@ -1,0 +1,64 @@
+.\" -*- coding: utf-8 -*-
+.\" Generated from docs/man/model-manifest.5.md by tools/man/md2man.py. Do not edit.
+.TH "MODEL-MANIFEST" "5" "2027-01-01" "Kroll Engine" "Manuel de Kroll Engine"
+.SH NOM
+model\-manifest \- liste de fichiers pour eng-fetch
+.SH "DESCRIPTION"
+.PP
+Fichier JSON en UTF-8, lu par \fBeng\-fetch\fR(1) et par \fBinstall\ekroll.ps1\fR. Une clé inconnue est refusée par \fBeng\-fetch\fR.
+.SH "CLÉS"
+.TP
+\fBversion\fR
+\fB1\fR.
+.TP
+\fBmin_free_bytes\fR
+Place à laisser libre sur chaque disque, en octets.
+.TP
+\fBfiles\fR
+Liste des fichiers, non vide.
+.SH "CLÉS D'UN FICHIER"
+.TP
+\fBname\fR
+Nom du fichier, sans dossier.
+.TP
+\fBurl\fR
+Adresse de téléchargement.
+.TP
+\fBsize\fR
+Taille en octets.
+.TP
+\fBsha256\fR
+Empreinte de 64 caractères hexadécimaux, ou \fBnull\fR si elle est inconnue.
+.TP
+\fBdirectory\fR
+Dossier de destination. Un chemin relatif part du dossier de la liste ; \fB..\fR est refusé.
+.TP
+\fBcopies\fR
+Autres dossiers, pour la commande \fBcopy\fR. Facultatif.
+.TP
+\fBranges\fR
+Parties à prendre dans un gros fichier : liste de \fB{"offset": N, "size": N}\fR. Leur somme doit valoir \fBsize\fR. Facultatif.
+.SH "EXEMPLE"
+.PP
+.RS 4
+.EX
+{
+  "version": 1,
+  "min_free_bytes": 32212254720,
+  "files": [
+    {
+      "name": "modele\-00001\-of\-00002.gguf",
+      "url": "https://huggingface.co/DEPOT/resolve/REVISION/modele\-00001\-of\-00002.gguf",
+      "size": 39453921216,
+      "sha256": null,
+      "directory": "C:/Models/NemoChonk",
+      "copies": [],
+      "ranges": null
+    }
+  ]
+}
+.EE
+.RE
+.SH "VOIR AUSSI"
+.PP
+\fBeng\-fetch\fR(1), \fBkroll\-ps1\fR(1)

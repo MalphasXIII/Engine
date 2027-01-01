@@ -1,0 +1,28 @@
+#version 460
+// Workgroup (copy, pos): h += gate * value, the gate measuring how well h matches its key.
+#include "common.glsl"
+#include "math.glsl"
+layout(local_size_x = 64) in;
+layout(push_constant, scalar) uniform Push { uint64_t stream, kv, w; uint dim, hc; float eps; } pc;
+void main() {
+    const uint j = gl_WorkGroupID.x, pos = gl_WorkGroupID.y;
+    OutF32 h = OutF32(pc.stream + uint64_t(pos * pc.hc + j) * pc.dim * 4);
+    RefF32 k = RefF32(pc.kv + uint64_t(pos * (pc.hc + 1) + j) * pc.dim * 4);
+    RefF32 v = RefF32(pc.kv + uint64_t(pos * (pc.hc + 1) + pc.hc) * pc.dim * 4);
+    RefF32 w = RefF32(pc.w + uint64_t(j) * pc.dim * 4);
+    vec3 s = vec3(0.0);
+    for (uint i = gl_SubgroupInvocationID; i < pc.dim; i += 256) {          // the dimension is a multiple of 256
+        float a[4], b[4], c[4];
+        [[unroll]] for (uint q = 0; q < 4; ++q) { a[q] = h.v[i + q * 64]; b[q] = k.v[i + q * 64]; c[q] = w.v[i + q * 64]; }
+        [[unroll]] for (uint q = 0; q < 4; ++q) s += vec3(a[q] * c[q] * b[q], a[q] * a[q], b[q] * b[q]);
+    }
+    s = subgroupAdd(s);
+    const float n = float(pc.dim);
+    const float match = s.x / (sqrt(s.y / n + pc.eps) * sqrt(s.z / n + pc.eps) * sqrt(n));
+    const float root = sqrt(max(abs(match), 1e-6)), gate = sigmoid(match < 0.0 ? -root : root);
+    for (uint i = gl_SubgroupInvocationID; i < pc.dim; i += 256) {
+        float a[4];
+        [[unroll]] for (uint q = 0; q < 4; ++q) a[q] = h.v[i + q * 64] + gate * v.v[i + q * 64];
+        [[unroll]] for (uint q = 0; q < 4; ++q) h.v[i + q * 64] = a[q];
+    }
+}
